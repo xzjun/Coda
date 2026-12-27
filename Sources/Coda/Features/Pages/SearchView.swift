@@ -373,7 +373,7 @@ struct SearchView: View {
             if let newValue, newValue != searchText { searchText = newValue }
         }
         .appTabRootNavigationTitle(searchText.isEmpty
-                                ? (isDedicatedSearch ? String(localized: "搜索") : String(localized: "探索"))
+                                ? (isDedicatedSearch ? String(localized: "搜索") : String(localized: "推荐"))
                                 : String(localized: "搜索：\(searchText)"))
         .onChange(of: mode.searchProviders) { session.platformsChanged(to: $0) }
         .task(id: "\(MusicProviderContext.shared.current.rawValue):keywords:\(searchText)") {
