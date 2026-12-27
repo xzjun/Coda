@@ -442,9 +442,11 @@ struct SearchView: View {
             focusRequested = false
             #if os(macOS)
             searchFocused = true
+            #else
+            // iPad: the top bar's search button requests focus explicitly.
+            // iPhone never does, so the category cards stay visible.
+            if UIDevice.current.userInterfaceIdiom == .pad { searchFocused = true }
             #endif
-            // On iOS the field focuses only when tapped: opening 探索 or the
-            // 搜索 tab must not raise the keyboard over the shelves/cards.
         }
         .onDisappear { searchFocused = false }
     }

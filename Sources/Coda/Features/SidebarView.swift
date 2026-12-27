@@ -843,6 +843,9 @@ struct AccountSwitcherPopover: View {
 
 /// Compact floating glass capsule in the top-left of Mac/iPad wide windows for switching platforms.
 struct AccountSwitcherGlassPill: View {
+    /// False when the pill sits inside another glass capsule (the iPad
+    /// integrated top bar), so the two surfaces do not stack.
+    var showsSurface = true
     @ObservedObject private var accountManager = MusicAccountManager.shared
     @ObservedObject private var aggregateMode = AggregateMode.shared
     @State private var showPopover = false
@@ -883,7 +886,11 @@ struct AccountSwitcherGlassPill: View {
             .padding(.leading, 8)
             .padding(.trailing, 12)
             .frame(height: height)
-            .modifier(FloatingGlassSurface(shape: Capsule(), interactive: true))
+            .background {
+                if showsSurface {
+                    Color.clear.modifier(FloatingGlassSurface(shape: Capsule(), interactive: true))
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

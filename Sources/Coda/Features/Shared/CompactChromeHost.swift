@@ -87,10 +87,9 @@ private final class ChromeTouchBoundary: UIView {
     }
 }
 
-/// Hosts wide iPad floating chrome (top-leading, top-trailing, and bottom bar)
-/// as native sibling UIHostingControllers on iPadOS 16–25 so touches on floating
-/// controls never leak to UIKit scroll views underneath, while the open center
-/// top area remains completely transparent to hits.
+/// Hosts wide iPad floating chrome (the centered integrated top bar and the
+/// bottom bar) as native sibling UIHostingControllers on iPadOS 16–25 so
+/// touches on floating controls never leak to UIKit scroll views underneath.
 struct WideChromeHost<Content: View, TopLeading: View, TopTrailing: View, BottomChrome: View>: UIViewControllerRepresentable {
     let showsTopChrome: Bool
     let topInset: CGFloat
@@ -151,7 +150,8 @@ struct WideChromeHost<Content: View, TopLeading: View, TopTrailing: View, Bottom
             topLeadingBoundary.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(topLeadingBoundary)
             topLeadingTop = topLeadingBoundary.topAnchor.constraint(equalTo: view.topAnchor)
-            topLeadingLeft = topLeadingBoundary.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+            // The integrated top bar sits centered, Apple Music style.
+            topLeadingLeft = topLeadingBoundary.centerXAnchor.constraint(equalTo: view.centerXAnchor)
             NSLayoutConstraint.activate([topLeadingTop, topLeadingLeft])
             attach(topLeadingHost, to: topLeadingBoundary)
 
@@ -203,7 +203,7 @@ struct WideChromeHost<Content: View, TopLeading: View, TopTrailing: View, Bottom
             topTrailingBoundary.isHidden = !showsTopChrome
             topTrailingBoundary.isUserInteractionEnabled = showsTopChrome
             topLeadingTop.constant = topInset
-            topLeadingLeft.constant = sideInset
+            topLeadingLeft.constant = 0
             topTrailingTop.constant = topInset
             topTrailingRight.constant = -sideInset
             self.bottomHeight.constant = bottomHeight

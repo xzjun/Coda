@@ -411,16 +411,9 @@ struct MainWindow: View {
                 browsingStage(size: size, topTitleInset: topInset, bottomCoverFlowInset: wideBottomChromeHeight + legacySystemInsets.bottom)
                     .padding(.bottom, compactWindowLayout ? legacyKeyboardOverlap : 0)
             } topLeading: {
-                WideTopChromeLeading(canGoBack: !activePath.isEmpty, onBack: goBack)
+                integratedTopBar
             } topTrailing: {
-                WideTopChromeTrailing(
-                    canToggleCoverFlow: canToggleCoverFlow,
-                    isCoverFlowEnabled: windowSettings.wideCoverFlowEnabled,
-                    isSongListPage: isSongListCoverFlowPage,
-                    showsSettingsButton: !isShowingSettings,
-                    onToggleCoverFlow: toggleCoverFlow,
-                    onOpenSettings: openSettings
-                )
+                EmptyView()
             } bottom: {
                 if compactWindowLayout {
                     compactBottomChrome
@@ -462,8 +455,31 @@ struct MainWindow: View {
         #endif
     }
 
+    /// The iPad integrated top bar: platform, tabs, search and settings in
+    /// one centered capsule, Apple Music style.
+    private var integratedTopBar: some View {
+        WideTopIntegratedBar(
+            canGoBack: !activePath.isEmpty,
+            selectedTab: selectedTab,
+            canToggleCoverFlow: canToggleCoverFlow,
+            isCoverFlowEnabled: windowSettings.wideCoverFlowEnabled,
+            isSongListPage: isSongListCoverFlowPage,
+            showsSettingsButton: !isShowingSettings,
+            onBack: goBack,
+            onSelectTab: { openShortcut(.tab($0)) },
+            onSearch: { openShortcut(.tab(.search)) },
+            onToggleCoverFlow: toggleCoverFlow,
+            onOpenSettings: openSettings
+        )
+    }
+
     private func wideFloatingOverlays(topInset: CGFloat, leadingInset: CGFloat, trailingInset: CGFloat, bottomInset: CGFloat) -> some View {
         ZStack {
+            #if os(iOS)
+            integratedTopBar
+                .padding(.top, topInset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            #else
             WideTopChromeBar(
                 canGoBack: !activePath.isEmpty,
                 canToggleCoverFlow: canToggleCoverFlow,
@@ -478,6 +494,7 @@ struct MainWindow: View {
                 onOpenSettings: openSettings
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            #endif
 
             wideBottomBar(bottomInset: bottomInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -498,6 +515,9 @@ struct MainWindow: View {
             horizontalInset: 20,
             verticalBottomInset: bottomInset,
             maxWidth: WindowLayout.landscapeBarMaxWidth,
+            #if os(iOS)
+            showsShortcuts: false,
+            #endif
             onSelect: selectLandscapeShortcut
         )
     }

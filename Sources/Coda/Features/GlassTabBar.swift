@@ -463,6 +463,9 @@ struct LandscapeChromeBar: View {
     var verticalBottomInset: CGFloat = LandscapeChromeBar.bottomInset
     /// Optional width cap for very wide desktop/iPad screens, centered horizontally.
     var maxWidth: CGFloat? = nil
+    /// False on iPad wide windows, where navigation lives in the integrated
+    /// top bar and the bottom bar carries only the player.
+    var showsShortcuts = true
     let onSelect: (LandscapeShortcut) -> Void
 
     /// The item just chosen, marked at once. The page itself may follow later and
@@ -488,14 +491,16 @@ struct LandscapeChromeBar: View {
                 // Layer 1: Liquid Glass surfaces & touch targets. Each capsule keeps its own glass:
                 // a shared container would take it from the player, the Now Playing zoom source.
                 HStack(spacing: Self.spacing) {
-                    LandscapeShortcutCapsule(
-                        items: LandscapeShortcut.leading,
-                        selection: shown,
-                        cellWidth: cell,
-                        engine: leadingEngine,
-                        glassScheme: $leadingGlassScheme,
-                        onSelect: choose
-                    )
+                    if showsShortcuts {
+                        LandscapeShortcutCapsule(
+                            items: LandscapeShortcut.leading,
+                            selection: shown,
+                            cellWidth: cell,
+                            engine: leadingEngine,
+                            glassScheme: $leadingGlassScheme,
+                            onSelect: choose
+                        )
+                    }
                     if usesAdaptivePlayer {
                         AdaptiveCapsulePlayerBar(transitionNamespace: transitionNamespace)
                             .frame(maxWidth: .infinity)
@@ -503,33 +508,37 @@ struct LandscapeChromeBar: View {
                         IOSMiniPlayerBar(presentation: .legacyOverlay, transitionNamespace: transitionNamespace)
                             .frame(maxWidth: .infinity)
                     }
-                    LandscapeShortcutCapsule(
-                        items: LandscapeShortcut.trailing,
-                        selection: shown,
-                        cellWidth: cell,
-                        engine: trailingEngine,
-                        glassScheme: $trailingGlassScheme,
-                        onSelect: choose
-                    )
+                    if showsShortcuts {
+                        LandscapeShortcutCapsule(
+                            items: LandscapeShortcut.trailing,
+                            selection: shown,
+                            cellWidth: cell,
+                            engine: trailingEngine,
+                            glassScheme: $trailingGlassScheme,
+                            onSelect: choose
+                        )
+                    }
                 }
 
                 // Layer 2: Unclipped Metal icons & lifted refractive magnifier lenses, placed
                 // strictly outside the glass so OS 26 never blurs or refracts the MTKView
                 // layers beneath its backdrop pass.
-                HStack(spacing: Self.spacing) {
-                    LandscapeShortcutMetalOverlay(
-                        items: LandscapeShortcut.leading,
-                        cellWidth: cell,
-                        engine: leadingEngine,
-                        glassScheme: leadingGlassScheme
-                    )
-                    Spacer(minLength: 0)
-                    LandscapeShortcutMetalOverlay(
-                        items: LandscapeShortcut.trailing,
-                        cellWidth: cell,
-                        engine: trailingEngine,
-                        glassScheme: trailingGlassScheme
-                    )
+                if showsShortcuts {
+                    HStack(spacing: Self.spacing) {
+                        LandscapeShortcutMetalOverlay(
+                            items: LandscapeShortcut.leading,
+                            cellWidth: cell,
+                            engine: leadingEngine,
+                            glassScheme: leadingGlassScheme
+                        )
+                        Spacer(minLength: 0)
+                        LandscapeShortcutMetalOverlay(
+                            items: LandscapeShortcut.trailing,
+                            cellWidth: cell,
+                            engine: trailingEngine,
+                            glassScheme: trailingGlassScheme
+                        )
+                    }
                 }
                 .allowsHitTesting(false)
                 .zIndex(1)
@@ -800,6 +809,81 @@ struct WideTopChromeBar: View {
         .padding(.leading, leadingInset)
         .padding(.trailing, trailingInset)
         .padding(.top, topInset)
+    }
+}
+
+/// The iPad wide top bar, Apple Music style: one centered glass capsule
+/// holding the platform switcher (or back button), the three tabs as text,
+/// search, and settings. The bottom bar then carries only the player; the
+/// old corner controls and library shortcut capsule are gone.
+struct WideTopIntegratedBar: View {
+    let canGoBack: Bool
+    let selectedTab: IOSTab
+    let canToggleCoverFlow: Bool
+    let isCoverFlowEnabled: Bool
+    let isSongListPage: Bool
+    let showsSettingsButton: Bool
+    let onBack: () -> Void
+    let onSelectTab: (IOSTab) -> Void
+    let onSearch: () -> Void
+    let onToggleCoverFlow: () -> Void
+    let onOpenSettings: () -> Void
+
+    private var standardStyleIcon: String {
+        isSongListPage ? "list.bullet" : "square.grid.2x2"
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if canGoBack {
+                iconButton("chevron.backward", label: "返回", id: "wideTopBackButton", action: onBack)
+            } else {
+                AccountSwitcherGlassPill(showsSurface: false)
+            }
+            ForEach(IOSTab.barItems, id: \.tab) { item in
+                Button { onSelectTab(item.tab) } label: {
+                    Text(item.title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background {
+                            if item.tab == selectedTab {
+                                Capsule().fill(Color.primary.opacity(0.14))
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(item.tab == selectedTab ? .isSelected : [])
+            }
+            iconButton("magnifyingglass", label: "搜索", id: "wideTopSearchButton", action: onSearch)
+            if canToggleCoverFlow {
+                iconButton(isCoverFlowEnabled ? standardStyleIcon : "rectangle.stack",
+                           label: isCoverFlowEnabled ? "切换到一般样式" : "切换到封面流",
+                           id: "wideCoverFlowToggle", action: onToggleCoverFlow)
+            }
+            if showsSettingsButton {
+                iconButton("gearshape", label: "设置", id: "wideSettingsButton", action: onOpenSettings)
+            }
+        }
+        .padding(6)
+        .modifier(FloatingGlassSurface(shape: Capsule(), interactive: false))
+        .blocksTouchPassThrough(in: Capsule())
+    }
+
+    private func iconButton(_ systemImage: String, label: LocalizedStringKey,
+                            id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
     }
 }
 
