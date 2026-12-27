@@ -2465,12 +2465,13 @@ struct IPadSidebarDrawer: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
-        .frame(width: 300)
+        .frame(width: 288)
         .frame(maxHeight: .infinity)
         .background(.ultraThinMaterial)
-        .overlay(alignment: .trailing) {
-            Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 0.5)
-        }
+        // Floating card: inset from every edge, four rounded corners.
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .shadow(color: .black.opacity(0.25), radius: 20, x: 6)
+        .padding(12)
     }
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
