@@ -239,6 +239,7 @@ struct MainWindow: View {
             .fullScreenCover(isPresented: $showSettingsDrawer) {
                 SettingsDrawerView { showSettingsDrawer = false }
                     .clearPresentationBackground()
+                    .transaction { $0.disablesAnimations = true }
             }
             .fullScreenCover(isPresented: $showSidebarDrawer) {
                 IPadSidebarDrawer(
@@ -262,6 +263,7 @@ struct MainWindow: View {
                     }
                 )
                 .clearPresentationBackground()
+                    .transaction { $0.disablesAnimations = true }
             }
             #endif
             .modifier(FirstLaunchOnboarding())
@@ -1379,18 +1381,24 @@ struct IPadSidebarDrawer: View {
     let onSearch: () -> Void
     let onLibraryDestination: (Destination) -> Void
     let onOpenSettings: () -> Void
+    @State private var shown = false
+
+    private func close() {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) { shown = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onClose() }
+    }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Color.black.opacity(0.35)
+                Color.black.opacity(shown ? 0.35 : 0)
                     .ignoresSafeArea()
-                    .onTapGesture { onClose() }
+                    .onTapGesture { close() }
                     .accessibilityLabel("关闭侧边栏")
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Spacer()
-                        Button { onClose() } label: {
+                        Button { close() } label: {
                             Image(systemName: "sidebar.left")
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(.primary)
@@ -1437,7 +1445,7 @@ struct IPadSidebarDrawer: View {
                 .shadow(color: .black.opacity(0.45), radius: 24, x: 8)
                 .padding(.vertical, 12)
                 .padding(.leading, 12)
-                .transition(.move(edge: .leading))
+                .offset(x: shown ? 0 : -380)
             }
         }
         .ignoresSafeArea()
@@ -1456,7 +1464,7 @@ struct IPadSidebarDrawer: View {
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon)
+                NavigationIcon(name: icon)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(Theme.accent)
                     .frame(width: 26)
