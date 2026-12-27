@@ -324,27 +324,17 @@ private struct AboutSettingsPage: View {
 struct SettingsDrawerView: View {
     let onClose: () -> Void
     @State private var path: [Destination] = []
-    @State private var shown = false
     @Environment(\.colorScheme) private var colorScheme
-
-    private func close() {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) { shown = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onClose() }
-    }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .trailing) {
-                Color.black.opacity(shown ? 0.35 : 0)
-                    .ignoresSafeArea()
-                    .onTapGesture { close() }
-                    .accessibilityLabel("关闭设置")
                 VStack(spacing: 0) {
                     HStack {
                         Text("设置")
                             .font(.system(size: 20, weight: .bold))
                         Spacer()
-                        Button { close() } label: {
+                        Button { onClose() } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 24))
                                 .foregroundStyle(.secondary)
@@ -371,13 +361,9 @@ struct SettingsDrawerView: View {
                 .shadow(color: .black.opacity(0.45), radius: 24, x: -8)
                 .padding(.vertical, 12)
                 .padding(.trailing, 12)
-                .offset(x: shown ? 0 : 520)
             }
         }
         .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) { shown = true }
-        }
     }
 }
 #endif

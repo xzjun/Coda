@@ -236,34 +236,48 @@ struct MainWindow: View {
             #endif
             .loginSheet(isPresented: $showLogin)
             #if os(iOS)
-            .fullScreenCover(isPresented: $showSettingsDrawer) {
-                SettingsDrawerView { showSettingsDrawer = false }
-                    .clearPresentationBackground()
-                    .transaction { $0.disablesAnimations = true }
-            }
-            .fullScreenCover(isPresented: $showSidebarDrawer) {
-                IPadSidebarDrawer(
-                    selectedTab: selectedTab,
-                    onClose: { showSidebarDrawer = false },
-                    onSelectTab: { tab in
-                        showSidebarDrawer = false
-                        openShortcut(.tab(tab))
-                    },
-                    onSearch: {
-                        showSidebarDrawer = false
-                        openShortcut(.tab(.search))
-                    },
-                    onLibraryDestination: { destination in
-                        showSidebarDrawer = false
-                        openShortcut(.library(destination))
-                    },
-                    onOpenSettings: {
-                        showSidebarDrawer = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSettings() }
+            .overlay {
+                ZStack {
+                    if showSidebarDrawer {
+                        Color.black.opacity(0.35)
+                            .ignoresSafeArea()
+                            .onTapGesture { closeSidebarDrawer() }
+                            .accessibilityLabel("关闭侧边栏")
+                            .transition(.opacity)
+                        IPadSidebarDrawer(
+                            selectedTab: selectedTab,
+                            onClose: closeSidebarDrawer,
+                            onSelectTab: { tab in
+                                closeSidebarDrawer()
+                                openShortcut(.tab(tab))
+                            },
+                            onSearch: {
+                                closeSidebarDrawer()
+                                openShortcut(.tab(.search))
+                            },
+                            onLibraryDestination: { destination in
+                                closeSidebarDrawer()
+                                openShortcut(.library(destination))
+                            },
+                            onOpenSettings: {
+                                closeSidebarDrawer()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSettings() }
+                            }
+                        )
+                        .transition(.move(edge: .leading))
                     }
-                )
-                .clearPresentationBackground()
-                    .transaction { $0.disablesAnimations = true }
+                    if showSettingsDrawer {
+                        Color.black.opacity(0.35)
+                            .ignoresSafeArea()
+                            .onTapGesture { closeSettingsDrawer() }
+                            .accessibilityLabel("关闭设置")
+                            .transition(.opacity)
+                        SettingsDrawerView { closeSettingsDrawer() }
+                            .transition(.move(edge: .trailing))
+                    }
+                }
+                .animation(.spring(response: 0.38, dampingFraction: 0.9), value: showSidebarDrawer)
+                .animation(.spring(response: 0.38, dampingFraction: 0.9), value: showSettingsDrawer)
             }
             #endif
             .modifier(FirstLaunchOnboarding())
@@ -509,7 +523,9 @@ struct MainWindow: View {
             onBack: goBack,
             onOpenSidebar: {
                 #if os(iOS)
-                showSidebarDrawer = true
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
+                    showSidebarDrawer = true
+                }
                 #endif
             },
             onSelectTab: { openShortcut(.tab($0)) },
@@ -831,13 +847,29 @@ struct MainWindow: View {
         }
     }
 
+    #if os(iOS)
+    private func closeSidebarDrawer() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.92)) {
+            showSidebarDrawer = false
+        }
+    }
+
+    private func closeSettingsDrawer() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.92)) {
+            showSettingsDrawer = false
+        }
+    }
+    #endif
+
     private func openSettings() {
         guard !isShowingSettings else { return }
         #if os(iOS)
         // iPad, either orientation: a full-height card slides in from the
         // right; settings never push a full page here.
         if UIDevice.current.userInterfaceIdiom == .pad {
-            showSettingsDrawer = true
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
+                showSettingsDrawer = true
+            }
             return
         }
         #endif
@@ -1382,24 +1414,14 @@ struct IPadSidebarDrawer: View {
     let onSearch: () -> Void
     let onLibraryDestination: (Destination) -> Void
     let onOpenSettings: () -> Void
-    @State private var shown = false
-
-    private func close() {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) { shown = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onClose() }
-    }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Color.black.opacity(shown ? 0.35 : 0)
-                    .ignoresSafeArea()
-                    .onTapGesture { close() }
-                    .accessibilityLabel("关闭侧边栏")
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Spacer()
-                        Button { close() } label: {
+                        Button { onClose() } label: {
                             Image(systemName: "sidebar.left")
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(.primary)
@@ -1446,7 +1468,6 @@ struct IPadSidebarDrawer: View {
                 .shadow(color: .black.opacity(0.45), radius: 24, x: 8)
                 .padding(.vertical, 12)
                 .padding(.leading, 12)
-                .offset(x: shown ? 0 : -380)
             }
         }
         .ignoresSafeArea()
