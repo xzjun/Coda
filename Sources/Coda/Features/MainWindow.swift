@@ -535,6 +535,7 @@ struct MainWindow: View {
     /// field plus a scope capsule on the right.
     private var expandedTopSearchBar: some View {
         HStack(spacing: 12) {
+            if selectedTab != .search {
             Button { openShortcut(.tab(.search)) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
@@ -552,6 +553,9 @@ struct MainWindow: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            } else {
+                Spacer(minLength: 0)
+            }
             HStack(spacing: 2) {
                 ForEach(IOSTab.barItems, id: \.tab) { item in
                     Button { openShortcut(.tab(item.tab)) } label: {
@@ -1484,7 +1488,6 @@ struct IPadSidebarDrawer: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("收起侧边栏")
             }
-            row(icon: "magnifyingglass", title: "搜索", selected: false, action: onSearch)
             ForEach(IOSTab.barItems, id: \.tab) { item in
                 row(icon: item.icon, title: item.title,
                     selected: item.tab == selectedTab) { onSelectTab(item.tab) }
