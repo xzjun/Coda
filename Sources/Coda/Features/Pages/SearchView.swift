@@ -442,11 +442,9 @@ struct SearchView: View {
             focusRequested = false
             #if os(macOS)
             searchFocused = true
-            #else
-            // iPad: the top bar's search button requests focus explicitly.
-            // iPhone never does, so the category cards stay visible.
-            if UIDevice.current.userInterfaceIdiom == .pad { searchFocused = true }
             #endif
+            // iPhone/iPad never auto-focus: no keyboard pops up on its
+            // own; tapping the field focuses it.
         }
         .onDisappear { searchFocused = false }
     }
