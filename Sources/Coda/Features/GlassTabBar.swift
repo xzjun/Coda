@@ -813,7 +813,7 @@ struct WideTopChromeBar: View {
 }
 
 /// The iPad wide top bar, Apple Music style: one centered glass capsule
-/// holding the platform switcher (or back button), the three tabs as text,
+/// holding the sidebar toggle (and back button on pushed pages), the three tabs as text,
 /// search, and settings. The bottom bar then carries only the player; the
 /// old corner controls and library shortcut capsule are gone.
 struct WideTopIntegratedBar: View {
@@ -824,6 +824,7 @@ struct WideTopIntegratedBar: View {
     let isSongListPage: Bool
     let showsSettingsButton: Bool
     let onBack: () -> Void
+    let onOpenSidebar: () -> Void
     let onSelectTab: (IOSTab) -> Void
     let onSearch: () -> Void
     let onToggleCoverFlow: () -> Void
@@ -835,10 +836,10 @@ struct WideTopIntegratedBar: View {
 
     var body: some View {
         HStack(spacing: 2) {
+            // Apple Music style: the leftmost item folds out the sidebar.
+            iconButton("sidebar.left", label: "侧边栏", id: "wideTopSidebarButton", action: onOpenSidebar)
             if canGoBack {
                 iconButton("chevron.backward", label: "返回", id: "wideTopBackButton", action: onBack)
-            } else {
-                AccountSwitcherGlassPill(showsSurface: false)
             }
             ForEach(IOSTab.barItems, id: \.tab) { item in
                 Button { onSelectTab(item.tab) } label: {

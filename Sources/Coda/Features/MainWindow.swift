@@ -128,6 +128,7 @@ struct MainWindow: View {
     /// iPad: settings slide in as a full-height card from the right in
     /// either orientation, never a full-page push.
     @State private var showSettingsDrawer = false
+    @State private var showSidebarDrawer = false
     @State private var windowSize: CGSize = .zero
     #endif
     @State private var coverFlowAnimatesSlide = true
@@ -238,6 +239,29 @@ struct MainWindow: View {
             .fullScreenCover(isPresented: $showSettingsDrawer) {
                 SettingsDrawerView { showSettingsDrawer = false }
                     .presentationBackground(.clear)
+            }
+            .fullScreenCover(isPresented: $showSidebarDrawer) {
+                IPadSidebarDrawer(
+                    selectedTab: selectedTab,
+                    onClose: { showSidebarDrawer = false },
+                    onSelectTab: { tab in
+                        showSidebarDrawer = false
+                        openShortcut(.tab(tab))
+                    },
+                    onSearch: {
+                        showSidebarDrawer = false
+                        openShortcut(.tab(.search))
+                    },
+                    onLibraryDestination: { destination in
+                        showSidebarDrawer = false
+                        openShortcut(.library(destination))
+                    },
+                    onOpenSettings: {
+                        showSidebarDrawer = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSettings() }
+                    }
+                )
+                .presentationBackground(.clear)
             }
             #endif
             .modifier(FirstLaunchOnboarding())
@@ -480,6 +504,11 @@ struct MainWindow: View {
             isSongListPage: isSongListCoverFlowPage,
             showsSettingsButton: !isShowingSettings,
             onBack: goBack,
+            onOpenSidebar: {
+                #if os(iOS)
+                showSidebarDrawer = true
+                #endif
+            },
             onSelectTab: { openShortcut(.tab($0)) },
             onSearch: { openShortcut(.tab(.search)) },
             onToggleCoverFlow: toggleCoverFlow,
@@ -1335,3 +1364,111 @@ struct SidebarDestinationView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+#if os(iOS)
+/// The iPad sidebar, Apple Music style: folds out from the left over the
+/// current page, full height, with tabs, library shortcuts, the platform
+/// switcher and settings.
+struct IPadSidebarDrawer: View {
+    let selectedTab: IOSTab
+    let onClose: () -> Void
+    let onSelectTab: (IOSTab) -> Void
+    let onSearch: () -> Void
+    let onLibraryDestination: (Destination) -> Void
+    let onOpenSettings: () -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .onTapGesture { onClose() }
+                    .accessibilityLabel("关闭侧边栏")
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Spacer()
+                        Button { onClose() } label: {
+                            Image(systemName: "sidebar.left")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("收起侧边栏")
+                    }
+                    row(icon: "magnifyingglass", title: "搜索", selected: false, action: onSearch)
+                    ForEach(IOSTab.barItems, id: \.tab) { item in
+                        row(icon: item.icon, title: item.title,
+                            selected: item.tab == selectedTab) { onSelectTab(item.tab) }
+                    }
+                    sectionTitle("资料库")
+                    row(icon: "clock", title: "最近", selected: false) { onLibraryDestination(.recents) }
+                    row(icon: "icloud", title: "云盘", selected: false) { onLibraryDestination(.cloud) }
+                    row(icon: "arrow.down.circle", title: "下载", selected: false) { onLibraryDestination(.downloaded) }
+                    row(icon: "star", title: "收藏", selected: false) { onLibraryDestination(.collections) }
+                    Spacer()
+                    HStack {
+                        AccountSwitcherGlassPill(showsSurface: false)
+                        Spacer()
+                        Button { onOpenSettings() } label: {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("设置")
+                    }
+                    .padding(.bottom, 12)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .frame(width: min(320, proxy.size.width * 0.8))
+                .frame(maxHeight: .infinity)
+                .background(.ultraThinMaterial)
+                .clipShape(UnevenRoundedRectangle(topTrailingRadius: 24, bottomTrailingRadius: 24))
+                .shadow(color: .black.opacity(0.45), radius: 24, x: 8)
+                .transition(.move(edge: .leading))
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .padding(.top, 22)
+            .padding(.bottom, 6)
+    }
+
+    private func row(icon: String, title: LocalizedStringKey, selected: Bool,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 26)
+                Text(title)
+                    .font(.system(size: 17, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.14))
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+#endif
