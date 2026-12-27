@@ -326,8 +326,9 @@ final class SearchSession: ObservableObject {
 }
 
 struct SearchView: View {
-    /// The iPhone 搜索 tab: no 精选 shelves under the field, and a focus
-    /// request raises the keyboard. 探索 keeps the shelves and never does.
+    /// The iPhone 搜索 tab: category cards under the field instead of the
+    /// 精选 shelves, and no automatic keyboard, so the cards stay visible.
+    /// 探索 keeps the shelves.
     let isDedicatedSearch: Bool
     private var phoneLayout = PhonePageLayout()
     @StateObject private var session: SearchSession
@@ -437,20 +438,13 @@ struct SearchView: View {
             // focus. Consume it once the field is visible so returning from
             // a pushed destination cannot replay it.
             await Task.yield()
-            if isDedicatedSearch {
-                // Let the tab switch land before raising the keyboard.
-                try? await Task.sleep(for: .milliseconds(350))
-            }
             guard !Task.isCancelled, focusRequested else { return }
             focusRequested = false
             #if os(macOS)
             searchFocused = true
-            #else
-            // On iPad, opening Explore must not raise the keyboard; the field
-            // focuses only when tapped. The dedicated iPhone 搜索 tab is the
-            // opposite: choosing it means the user came to type.
-            if isDedicatedSearch { searchFocused = true }
             #endif
+            // On iOS the field focuses only when tapped: opening 探索 or the
+            // 搜索 tab must not raise the keyboard over the shelves/cards.
         }
         .onDisappear { searchFocused = false }
     }
@@ -497,9 +491,7 @@ struct SearchView: View {
                         .id(aggregating ? session.scope.title : "")
                         .contentCrossfade(on: session.scope)
                 } else if isDedicatedSearch {
-                    EmptyStateView(icon: "magnifyingglass",
-                                   title: "搜索歌曲、歌手、专辑、歌单")
-                        .frame(minHeight: 300)
+                    categoryGrid
                 } else {
                     // 探索 has no separate 精选 page in any layout: browse here.
                     ExploreShelves()
@@ -535,6 +527,70 @@ struct SearchView: View {
         .fixedSize(horizontal: false, vertical: true)
         .animation(.easeOut(duration: 0.2), value: searchKeywords)
     }
+
+    /// Genre cards on the dedicated 搜索 tab, Apple Music style. Tapping one
+    /// searches its keyword across the signed-in platforms; the platforms
+    /// here offer no category pages of their own to open instead.
+    private var categoryGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
+            ForEach(Self.categories, id: \.title) { category in
+                Button { applyKeyword(category.keyword) } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        LinearGradient(colors: category.colors,
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Circle()
+                            .fill(.white.opacity(0.22))
+                            .frame(width: 96, height: 96)
+                            .offset(x: 56, y: -56)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        Text(verbatim: category.title)
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(12)
+                    }
+                    .frame(height: 104)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .contentShape(RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(category.title)
+            }
+        }
+        .padding(.horizontal, phoneLayout.contentInset)
+    }
+
+    private struct SearchCategory {
+        let title: String
+        let keyword: String
+        let colors: [Color]
+    }
+
+    private static let categories: [SearchCategory] = [
+        .init(title: "华语流行", keyword: "华语流行",
+              colors: [Color(red: 0, green: 0.78, blue: 0.33), Color(red: 0, green: 0.47, blue: 0.42)]),
+        .init(title: "摇滚", keyword: "摇滚",
+              colors: [Color(red: 1, green: 0.34, blue: 0.13), Color(red: 0.78, green: 0.16, blue: 0.16)]),
+        .init(title: "经典老歌", keyword: "经典老歌",
+              colors: [Color(red: 1, green: 0.6, blue: 0), Color(red: 0.9, green: 0.32, blue: 0)]),
+        .init(title: "Christmas", keyword: "Christmas",
+              colors: [Color(red: 0.91, green: 0.12, blue: 0.39), Color(red: 0.53, green: 0.06, blue: 0.31)]),
+        .init(title: "热门", keyword: "热门",
+              colors: [Color(red: 1, green: 0.76, blue: 0.03), Color(red: 1, green: 0.56, blue: 0)]),
+        .init(title: "嘻哈 / 说唱", keyword: "说唱",
+              colors: [Color(red: 0.16, green: 0.47, blue: 1), Color(red: 0.1, green: 0.14, blue: 0.49)]),
+        .init(title: "R&B", keyword: "R&B",
+              colors: [Color(red: 0.49, green: 0.3, blue: 1), Color(red: 0.27, green: 0.15, blue: 0.63)]),
+        .init(title: "电子", keyword: "电子音乐",
+              colors: [Color(red: 0, green: 0.74, blue: 0.83), Color(red: 0, green: 0.38, blue: 0.39)]),
+        .init(title: "乡村音乐", keyword: "乡村音乐",
+              colors: [Color(red: 0.85, green: 0.55, blue: 0.15), Color(red: 0.55, green: 0.32, blue: 0.08)]),
+        .init(title: "爵士", keyword: "爵士",
+              colors: [Color(red: 0.25, green: 0.32, blue: 0.71), Color(red: 0.12, green: 0.16, blue: 0.4)]),
+        .init(title: "古典", keyword: "古典音乐",
+              colors: [Color(red: 0, green: 0.59, blue: 0.53), Color(red: 0, green: 0.35, blue: 0.33)]),
+        .init(title: "动漫 / ACG", keyword: "ACG",
+              colors: [Color(red: 1, green: 0.45, blue: 0.65), Color(red: 0.85, green: 0.2, blue: 0.45)]),
+    ]
 
     private func resultsSource(aggregating: Bool) -> SearchKindRoute.Source {
         guard aggregating else { return .current }
