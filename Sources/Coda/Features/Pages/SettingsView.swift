@@ -318,9 +318,9 @@ private struct AboutSettingsPage: View {
 }
 
 #if os(iOS)
-/// iPad landscape settings: a full-height card sliding in from the right
-/// over the current page, with its own navigation stack so sub-pages drill
-/// down inside the card. Portrait keeps the full-page push.
+/// iPad settings: a full-height card sliding in from the right over the
+/// current page in either orientation, with its own navigation stack so
+/// sub-pages drill down inside the card.
 struct SettingsDrawerView: View {
     let onClose: () -> Void
     @State private var path: [Destination] = []
@@ -356,7 +356,7 @@ struct SettingsDrawerView: View {
                             .appDestinations()
                     }
                 }
-                .frame(width: min(430, proxy.size.width * 0.42))
+                .frame(width: min(430, max(320, proxy.size.width * 0.42), proxy.size.width * 0.9))
                 .frame(maxHeight: .infinity)
                 .background(Theme.LikedMusic.background(colorScheme))
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24))

@@ -125,8 +125,8 @@ struct MainWindow: View {
     @State private var searchFocusRequested = false
     @State private var showLogin = false
     #if os(iOS)
-    /// iPad landscape: settings slide in as a full-height card from the
-    /// right instead of pushing a full page. Portrait keeps the push.
+    /// iPad: settings slide in as a full-height card from the right in
+    /// either orientation, never a full-page push.
     @State private var showSettingsDrawer = false
     @State private var windowSize: CGSize = .zero
     #endif
@@ -799,10 +799,9 @@ struct MainWindow: View {
     private func openSettings() {
         guard !isShowingSettings else { return }
         #if os(iOS)
-        // iPad landscape: a full-height card slides in from the right.
-        // Portrait (and compact windows) keep the full-page push.
-        if UIDevice.current.userInterfaceIdiom == .pad,
-           !compactWindowLayout, windowSize.width > windowSize.height {
+        // iPad, either orientation: a full-height card slides in from the
+        // right; settings never push a full page here.
+        if UIDevice.current.userInterfaceIdiom == .pad {
             showSettingsDrawer = true
             return
         }
