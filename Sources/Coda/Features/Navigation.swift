@@ -63,7 +63,16 @@ struct OpenDestinationAction: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.router === rhs.router }
 }
 
+private struct SidebarExpandedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var sidebarExpanded: Bool {
+        get { self[SidebarExpandedKey.self] }
+        set { self[SidebarExpandedKey.self] = newValue }
+    }
+
     var popDestination: EnvironmentAction? {
         get { self[PopDestinationKey.self] }
         set { self[PopDestinationKey.self] = newValue }

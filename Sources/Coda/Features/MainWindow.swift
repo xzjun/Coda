@@ -129,6 +129,7 @@ struct MainWindow: View {
     /// either orientation, never a full-page push.
     @State private var showSettingsDrawer = false
     @State private var showSidebarDrawer = false
+    @State private var topSearchQuery = ""
     @State private var windowSize: CGSize = .zero
     #endif
     @State private var coverFlowAnimatesSlide = true
@@ -307,6 +308,7 @@ struct MainWindow: View {
                     responsiveRoot(size: contentSize, safeAreaInsets: viewport.safeAreaInsets)
                 }
                 .animation(.spring(response: 0.38, dampingFraction: 0.9), value: showSidebarDrawer)
+                .environment(\.sidebarExpanded, sidebarExpanded)
                     .environment(\.sceneScrollStore, scrollPositions)
                     .environment(\.horizontalSizeClass,
                         UIDevice.current.userInterfaceIdiom == .pad ? (compactWindowLayout ? .compact : .regular) :
@@ -535,33 +537,28 @@ struct MainWindow: View {
     /// field plus a scope capsule on the right.
     private var expandedTopSearchBar: some View {
         HStack(spacing: 12) {
-            if selectedTab != .search {
-            Button { openShortcut(.tab(.search)) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text("艺人、歌曲、歌词以及更多内容")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 46)
-                .background(Color.primary.opacity(0.08), in: Capsule())
-                .contentShape(Capsule())
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                TextField("艺人、歌曲、歌词以及更多内容", text: $topSearchQuery)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15))
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { openShortcut(.tab(.find)) }
             }
-            .buttonStyle(.plain)
-            } else {
-                Spacer(minLength: 0)
-            }
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .background(Color.primary.opacity(0.08), in: Capsule())
             HStack(spacing: 2) {
-                ForEach(IOSTab.barItems, id: \.tab) { item in
+                ForEach(IOSTab.barItems.filter { $0.tab != .find }, id: \.tab) { item in
                     Button { openShortcut(.tab(item.tab)) } label: {
                         Text(item.title)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 14)
                             .frame(height: 38)
                             .background {
@@ -645,11 +642,11 @@ struct MainWindow: View {
             ZStack {
                 tabPage(.home, width: size.width) { HomeView() }
                 tabPage(.search, width: size.width) {
-                    SearchView(query: "", focusRequested: $searchFocusRequested).id(accountSession.sessionRevision)
+                    SearchView(query: "", focusRequested: $searchFocusRequested, externalQuery: $topSearchQuery).id(accountSession.sessionRevision)
                 }
                 tabPage(.library, width: size.width) { LibraryView(showLogin: $showLogin) }
                 tabPage(.find, width: size.width) {
-                    SearchView(query: "", isDedicatedSearch: true).id(accountSession.sessionRevision)
+                    SearchView(query: "", isDedicatedSearch: true, externalQuery: $topSearchQuery).id(accountSession.sessionRevision)
                 }
             }
             // iPad pages fill their window, which already hides a tab pushed
@@ -1491,7 +1488,7 @@ struct IPadSidebarDrawer: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("收起侧边栏")
             }
-            ForEach(IOSTab.barItems, id: \.tab) { item in
+            ForEach(IOSTab.barItems.sorted { ($0.tab == .find ? 0 : 1) < ($1.tab == .find ? 0 : 1) }, id: \.tab) { item in
                 row(icon: item.icon, title: item.title,
                     selected: item.tab == selectedTab) { onSelectTab(item.tab) }
             }

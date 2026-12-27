@@ -338,12 +338,16 @@ struct SearchView: View {
     @State private var searchKeywords: [String] = []
     @FocusState private var searchFocused: Bool
     @Binding private var focusRequested: Bool
+    private var externalQuery: Binding<String>?
+    @Environment(\.sidebarExpanded) private var sidebarExpanded
     #if os(iOS)
     @Environment(\.iPadChrome) private var iPadChrome
     #endif
 
-    init(query: String, focusRequested: Binding<Bool> = .constant(false), isDedicatedSearch: Bool = false) {
+    init(query: String, focusRequested: Binding<Bool> = .constant(false), isDedicatedSearch: Bool = false,
+         externalQuery: Binding<String>? = nil) {
         self.isDedicatedSearch = isDedicatedSearch
+        self.externalQuery = externalQuery
         _focusRequested = focusRequested
         _session = StateObject(wrappedValue: SearchSession(query: query))
         _searchText = State(initialValue: query)
@@ -361,6 +365,12 @@ struct SearchView: View {
         }
         .onChange(of: searchText) { newValue in
             session.setQuery(newValue)
+            if let externalQuery, externalQuery.wrappedValue != newValue {
+                externalQuery.wrappedValue = newValue
+            }
+        }
+        .onChange(of: externalQuery?.wrappedValue) { newValue in
+            if let newValue, newValue != searchText { searchText = newValue }
         }
         .appTabRootNavigationTitle(searchText.isEmpty
                                 ? (isDedicatedSearch ? String(localized: "搜索") : String(localized: "探索"))
@@ -459,7 +469,7 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 #if os(iOS)
                 AppTabRootTitleHeader(pageGapBelow: Theme.Spacing.section + 8)
-                if UIDevice.current.userInterfaceIdiom == .pad || phoneLayout.isEnabled {
+                if !sidebarExpanded, UIDevice.current.userInterfaceIdiom == .pad || phoneLayout.isEnabled {
                     inlineSearchField
                         .padding(.horizontal, phoneLayout.contentInset)
                         .pageHeaderTopPadding(8)
