@@ -1117,7 +1117,7 @@ final class LiquidGlassTabBarRenderer: NSObject, MTKViewDelegate {
             v4(lensC.x, lensC.y, pw * 0.5, ph * 0.5),
             v4(lf * CGFloat(presence), 1 + 0.30 * lf, max(0, 1 - lf) * CGFloat(presence), CGFloat(engine.sel.x)),
             v4(CGFloat(presence), 0, 0, 0),
-            v4(0.925, 0.286, 0.286, 1), // Theme.accent (#EC4949)
+            v4(0.039, 0.518, 1, 1), // Theme.accent (#0A84FF)
         ]
 
         guard let drawable = view.currentDrawable,
