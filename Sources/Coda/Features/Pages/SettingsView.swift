@@ -328,7 +328,8 @@ struct SettingsDrawerView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ZStack(alignment: .trailing) {
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
                 VStack(spacing: 0) {
                     HStack {
                         Text("设置")

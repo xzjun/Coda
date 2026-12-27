@@ -1422,7 +1422,7 @@ struct IPadSidebarDrawer: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ZStack(alignment: .leading) {
+            HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Spacer()
@@ -1473,6 +1473,7 @@ struct IPadSidebarDrawer: View {
                 .shadow(color: .black.opacity(0.45), radius: 24, x: 8)
                 .padding(.vertical, 12)
                 .padding(.leading, 12)
+                Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
