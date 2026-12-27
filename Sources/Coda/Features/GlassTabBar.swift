@@ -418,7 +418,14 @@ enum LandscapeShortcut: Hashable {
 /// either side of the mini player, in place of the tab bar. Laid out against the whole
 /// screen, so it sits the same over Cover Flow and over ordinary pages.
 struct LandscapeChromeBar: View {
-    static let height: CGFloat = 52
+    /// iPad's player bar is taller; iPhone landscape and Mac keep 52.
+    @MainActor static var height: CGFloat {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad ? 64 : 52
+        #else
+        52
+        #endif
+    }
     static let bottomInset: CGFloat = 12
     /// Clears the notch and the rounded corners on either side; a square screen
     /// (iPhone SE, no home indicator) needs only an ordinary margin.
