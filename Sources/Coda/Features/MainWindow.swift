@@ -238,34 +238,6 @@ struct MainWindow: View {
             #if os(iOS)
             .overlay {
                 ZStack {
-                    if showSidebarDrawer {
-                        Color.black.opacity(0.35)
-                            .ignoresSafeArea()
-                            .onTapGesture { closeSidebarDrawer() }
-                            .accessibilityLabel("关闭侧边栏")
-                            .transition(.opacity)
-                        IPadSidebarDrawer(
-                            selectedTab: selectedTab,
-                            onClose: closeSidebarDrawer,
-                            onSelectTab: { tab in
-                                closeSidebarDrawer()
-                                openShortcut(.tab(tab))
-                            },
-                            onSearch: {
-                                closeSidebarDrawer()
-                                openShortcut(.tab(.search))
-                            },
-                            onLibraryDestination: { destination in
-                                closeSidebarDrawer()
-                                openShortcut(.library(destination))
-                            },
-                            onOpenSettings: {
-                                closeSidebarDrawer()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSettings() }
-                            }
-                        )
-                        .transition(.move(edge: .leading))
-                    }
                     if showSettingsDrawer {
                         Color.black.opacity(0.35)
                             .ignoresSafeArea()
@@ -276,7 +248,6 @@ struct MainWindow: View {
                             .transition(.move(edge: .trailing))
                     }
                 }
-                .animation(.spring(response: 0.38, dampingFraction: 0.9), value: showSidebarDrawer)
                 .animation(.spring(response: 0.38, dampingFraction: 0.9), value: showSettingsDrawer)
             }
             #endif
@@ -315,7 +286,27 @@ struct MainWindow: View {
             #if os(iOS)
             GeometryReader { viewport in
                 let size = viewportSize.resolved(viewport.size, active: scenePhase == .active)
-                responsiveRoot(size: size, safeAreaInsets: viewport.safeAreaInsets)
+                let sidebarExpanded = showSidebarDrawer && !compactWindowLayout
+                    && UIDevice.current.userInterfaceIdiom == .pad
+                let contentSize = CGSize(
+                    width: max(0, size.width - (sidebarExpanded ? 300 : 0)),
+                    height: size.height
+                )
+                HStack(spacing: 0) {
+                    if sidebarExpanded {
+                        IPadSidebarDrawer(
+                            selectedTab: selectedTab,
+                            onClose: closeSidebarDrawer,
+                            onSelectTab: { openShortcut(.tab($0)) },
+                            onSearch: { openShortcut(.tab(.search)) },
+                            onLibraryDestination: { openShortcut(.library($0)) },
+                            onOpenSettings: openSettings
+                        )
+                        .transition(.move(edge: .leading))
+                    }
+                    responsiveRoot(size: contentSize, safeAreaInsets: viewport.safeAreaInsets)
+                }
+                .animation(.spring(response: 0.38, dampingFraction: 0.9), value: showSidebarDrawer)
                     .environment(\.sceneScrollStore, scrollPositions)
                     .environment(\.horizontalSizeClass,
                         UIDevice.current.userInterfaceIdiom == .pad ? (compactWindowLayout ? .compact : .regular) :
@@ -511,8 +502,12 @@ struct MainWindow: View {
 
     /// The iPad integrated top bar: platform, tabs, search and settings in
     /// one centered capsule, Apple Music style.
+    @ViewBuilder
     private var integratedTopBar: some View {
-        WideTopIntegratedBar(
+        if showSidebarDrawer {
+            expandedTopSearchBar
+        } else {
+            WideTopIntegratedBar(
             canGoBack: !activePath.isEmpty,
             selectedTab: selectedTab,
             canToggleCoverFlow: false,
@@ -532,7 +527,54 @@ struct MainWindow: View {
             onSearch: { openShortcut(.tab(.search)) },
             onToggleCoverFlow: toggleCoverFlow,
             onOpenSettings: openSettings
-        )
+            )
+        }
+    }
+
+    /// Apple Music style while the sidebar is expanded: a wide search
+    /// field plus a scope capsule on the right.
+    private var expandedTopSearchBar: some View {
+        HStack(spacing: 12) {
+            Button { openShortcut(.tab(.search)) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text("艺人、歌曲、歌词以及更多内容")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 46)
+                .background(Color.primary.opacity(0.08), in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 2) {
+                ForEach(IOSTab.barItems, id: \.tab) { item in
+                    Button { openShortcut(.tab(item.tab)) } label: {
+                        Text(item.title)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                            .padding(.horizontal, 14)
+                            .frame(height: 38)
+                            .background {
+                                if item.tab == selectedTab {
+                                    Capsule().fill(Color.primary.opacity(0.14))
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(4)
+            .background(Color.primary.opacity(0.08), in: Capsule())
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: 860)
     }
 
     private func wideFloatingOverlays(topInset: CGFloat, leadingInset: CGFloat, trailingInset: CGFloat, bottomInset: CGFloat) -> some View {
@@ -1421,63 +1463,74 @@ struct IPadSidebarDrawer: View {
     let onOpenSettings: () -> Void
 
     var body: some View {
-        GeometryReader { proxy in
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Spacer()
-                        Button { onClose() } label: {
-                            Image(systemName: "sidebar.left")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("收起侧边栏")
-                    }
-                    row(icon: "magnifyingglass", title: "搜索", selected: false, action: onSearch)
-                    ForEach(IOSTab.barItems, id: \.tab) { item in
-                        row(icon: item.icon, title: item.title,
-                            selected: item.tab == selectedTab) { onSelectTab(item.tab) }
-                    }
-                    sectionTitle("资料库")
-                    row(icon: "clock", title: "最近", selected: false) { onLibraryDestination(.recents) }
-                    row(icon: "icloud", title: "云盘", selected: false) { onLibraryDestination(.cloud) }
-                    row(icon: "arrow.down.circle", title: "下载", selected: false) { onLibraryDestination(.downloaded) }
-                    row(icon: "star", title: "收藏", selected: false) { onLibraryDestination(.collections) }
-                    Spacer()
-                    HStack {
-                        AccountSwitcherGlassPill(showsSurface: false)
-                        Spacer()
-                        Button { onOpenSettings() } label: {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("设置")
-                    }
-                    .padding(.bottom, 12)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Spacer()
+                Button { onClose() } label: {
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .frame(width: min(320, proxy.size.width * 0.8))
-                .frame(maxHeight: .infinity)
-                .background(.ultraThinMaterial)
-                // A floating drawer card: inset from every edge, all
-                // four corners rounded.
-                .clipShape(RoundedRectangle(cornerRadius: 24))
-                .shadow(color: .black.opacity(0.45), radius: 24, x: 8)
-                .padding(.vertical, 12)
-                .padding(.leading, 12)
-                Spacer(minLength: 0)
+                .buttonStyle(.plain)
+                .accessibilityLabel("收起侧边栏")
             }
+            Button(action: onSearch) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text("搜索")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 10)
+            ForEach(IOSTab.barItems, id: \.tab) { item in
+                row(icon: item.icon, title: item.title,
+                    selected: item.tab == selectedTab) { onSelectTab(item.tab) }
+            }
+            sectionTitle("资料库")
+            row(icon: "clock", title: "最近", selected: false) { onLibraryDestination(.recents) }
+            row(icon: "icloud", title: "云盘", selected: false) { onLibraryDestination(.cloud) }
+            row(icon: "arrow.down.circle", title: "下载", selected: false) { onLibraryDestination(.downloaded) }
+            row(icon: "star", title: "收藏", selected: false) { onLibraryDestination(.collections) }
+            row(icon: "rectangle.stack", title: "专辑", selected: false) { onLibraryDestination(.librarySection(.albums)) }
+            row(icon: "mic", title: "艺人", selected: false) { onLibraryDestination(.librarySection(.artists)) }
+            sectionTitle("播放列表")
+            row(icon: "square.grid.2x2", title: "所有播放列表", selected: false) { onLibraryDestination(.collections) }
+            row(icon: "heart.fill", title: "喜爱歌曲", selected: false) { onLibraryDestination(.sidebar(.likedSongs)) }
+            Spacer()
+            HStack {
+                AccountSwitcherGlassPill(showsSurface: false)
+                Spacer()
+                Button { onOpenSettings() } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("设置")
+            }
+            .padding(.bottom, 12)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .ignoresSafeArea()
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .frame(width: 300)
+        .frame(maxHeight: .infinity)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 0.5)
+        }
     }
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
