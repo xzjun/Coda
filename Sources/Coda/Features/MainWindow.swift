@@ -1428,8 +1428,12 @@ struct IPadSidebarDrawer: View {
                 .frame(width: min(320, proxy.size.width * 0.8))
                 .frame(maxHeight: .infinity)
                 .background(.ultraThinMaterial)
-                .clipShape(UnevenRoundedRectangle(topTrailingRadius: 24, bottomTrailingRadius: 24))
+                // A floating drawer card: inset from every edge, all
+                // four corners rounded.
+                .clipShape(RoundedRectangle(cornerRadius: 24))
                 .shadow(color: .black.opacity(0.45), radius: 24, x: 8)
+                .padding(.vertical, 12)
+                .padding(.leading, 12)
                 .transition(.move(edge: .leading))
             }
         }

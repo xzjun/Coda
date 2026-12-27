@@ -359,8 +359,12 @@ struct SettingsDrawerView: View {
                 .frame(width: min(430, max(320, proxy.size.width * 0.42), proxy.size.width * 0.9))
                 .frame(maxHeight: .infinity)
                 .background(Theme.LikedMusic.background(colorScheme))
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24))
+                // A floating drawer card: inset from every edge, all
+                // four corners rounded.
+                .clipShape(RoundedRectangle(cornerRadius: 24))
                 .shadow(color: .black.opacity(0.45), radius: 24, x: -8)
+                .padding(.vertical, 12)
+                .padding(.trailing, 12)
                 .transition(.move(edge: .trailing))
             }
         }
