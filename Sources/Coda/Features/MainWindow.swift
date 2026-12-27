@@ -298,7 +298,7 @@ struct MainWindow: View {
                             selectedTab: selectedTab,
                             onClose: closeSidebarDrawer,
                             onSelectTab: { openShortcut(.tab($0)) },
-                            onSearch: { openShortcut(.tab(.search)) },
+                            onSearch: { openShortcut(.tab(.find)) },
                             onLibraryDestination: { openShortcut(.library($0)) },
                             onOpenSettings: openSettings
                         )
@@ -524,7 +524,7 @@ struct MainWindow: View {
                 #endif
             },
             onSelectTab: { openShortcut(.tab($0)) },
-            onSearch: { openShortcut(.tab(.search)) },
+            onSearch: { openShortcut(.tab(.find)) },
             onToggleCoverFlow: toggleCoverFlow,
             onOpenSettings: openSettings
             )
