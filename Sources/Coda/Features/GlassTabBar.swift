@@ -400,8 +400,8 @@ enum LandscapeShortcut: Hashable {
 
     var title: String {
         switch self {
-        case .tab(.home): return String(localized: "推荐")
-        case .tab(.search): return String(localized: "探索")
+        case .tab(.home): return String(localized: "主页")
+        case .tab(.search): return String(localized: "推荐")
         case .tab(.library): return String(localized: "音乐库")
         case .tab(.find): return String(localized: "搜索")
         case .library(.cloud): return String(localized: "云盘")

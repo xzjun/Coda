@@ -1110,12 +1110,12 @@ public struct IOSMainWindow: View {
     @available(iOS 26.0, *)
     private var iOS26TabView: some View {
         TabView(selection: $nativeTab) {
-            Tab("推荐", systemImage: "house", value: .home) {
+            Tab("主页", systemImage: "house", value: .home) {
                 tabStack(.home) { HomeView() }
             }
             // A regular tab: the search field lives in the page, not the bar,
             // and the 精选 playlist shelves sit under it.
-            Tab("探索", systemImage: "safari", value: .search) {
+            Tab("推荐", systemImage: "sparkles", value: .search) {
                 tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
             }
             Tab(value: .library) {
