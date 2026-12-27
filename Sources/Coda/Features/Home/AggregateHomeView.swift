@@ -33,6 +33,8 @@ struct AggregateHomeView: View {
                             .equatable()
                             .pageSection(kind: "home-featured", estimatedHeight: 380)
                             .pageHeaderTopPadding(8)
+                        HomeRecentShelf()
+                            .pageSection(kind: "home-recents", estimatedHeight: 260)
                         // One flat list, one view per section: platforms that expand into a
                         // changing number of rows make the lazy stack lose track of its rows.
                         ForEach(AggregateSection.all(in: model.homes, featured: featured)) { section in
@@ -51,7 +53,7 @@ struct AggregateHomeView: View {
         }
         .environment(\.denseTrackRows, true)
         .background(Theme.LikedMusic.background(colorScheme))
-        .appTabRootNavigationTitle(String(localized: "推荐"))
+        .appTabRootNavigationTitle(String(localized: "主页"))
         .task(id: likedKey) {
             for home in model.homes { await home.loadSuggestions(force: false) }
         }
@@ -67,6 +69,36 @@ struct AggregateHomeView: View {
         Text("无内容")
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 360)
+    }
+}
+
+/// 「最近播放」: this device's recent tracks as cover cards, Apple Music style.
+private struct HomeRecentShelf: View {
+    @ObservedObject private var history = LocalPlaybackHistory.shared
+    @Environment(\.openDestination) private var openDestination
+    private let player = PlayerService.shared
+
+    var body: some View {
+        let tracks = history.records.prefix(20).map(\.song)
+        if !tracks.isEmpty {
+            VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
+                SectionHeader(title: "最近播放") { openDestination(.recents) }
+                    .padding(.horizontal, Theme.Layout.contentInset)
+                    .aboveHorizontalScroller()
+                HomeCoverShelf(items: tracks, cardWidth: HomeLayout.coverSize) { track in
+                    Button {
+                        player.play(tracks: tracks, source: .none, startAt: track, context: .recents)
+                    } label: {
+                        CoverCardBody(coverURL: track.album.picUrl?.resizedImageURL(384),
+                                      title: track.name, subtitle: track.artistNames,
+                                      size: HomeLayout.coverSize,
+                                      cornerRadius: HomeLayout.coverCornerRadius,
+                                      reservesTitleSpace: true)
+                    }
+                    .buttonStyle(.interactiveCard)
+                }
+            }
+        }
     }
 }
 
@@ -348,7 +380,7 @@ private struct AggregateSectionView: View, Equatable {
 
     private func albumShelf(_ albums: [AlbumSummary]) -> some View {
         VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
-            AggregateSectionHeader(provider: provider, title: String(localized: "新碟上架")) {
+            AggregateSectionHeader(provider: provider, title: String(localized: "最新发行")) {
                 openDestination(.aggregate(.albums(provider)))
             }
             HomeCoverShelf(items: albums, cardWidth: HomeLayout.coverSize) { album in
@@ -446,7 +478,7 @@ enum AggregatePage: Hashable {
         case .daily(let provider): return AggregateProviderHome.dailyTitle(of: provider)
         case .liked: return String(localized: "根据你喜爱的歌曲推荐")
         case .discovery(let provider, let slot): return provider.homeTitle(for: slot)
-        case .albums: return String(localized: "新碟上架")
+        case .albums: return String(localized: "最新发行")
         case .artists: return String(localized: "推荐歌手")
         }
     }
