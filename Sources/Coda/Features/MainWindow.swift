@@ -1467,11 +1467,19 @@ struct IPadSidebarDrawer: View {
             HStack {
                 Spacer()
                 Button { onClose() } label: {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    // Apple Music's expanded-state toggle: rounded
+                    // rectangle with a short line near the top.
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(Color.primary, lineWidth: 1.8)
+                            .frame(width: 24, height: 19)
+                        Capsule()
+                            .fill(Color.primary)
+                            .frame(width: 9, height: 2.4)
+                            .offset(y: -4.5)
+                    }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("收起侧边栏")
@@ -2391,11 +2399,19 @@ struct IPadSidebarDrawer: View {
             HStack {
                 Spacer()
                 Button { onClose() } label: {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    // Apple Music's expanded-state toggle: rounded
+                    // rectangle with a short line near the top.
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(Color.primary, lineWidth: 1.8)
+                            .frame(width: 24, height: 19)
+                        Capsule()
+                            .fill(Color.primary)
+                            .frame(width: 9, height: 2.4)
+                            .offset(y: -4.5)
+                    }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("收起侧边栏")
