@@ -572,7 +572,7 @@ struct MainWindow: View {
         #endif
         #if os(iOS)
         let showsShortcuts = false
-        let barMaxWidth: CGFloat = 920
+        let barMaxWidth: CGFloat = windowSize.width > 0 ? min(920, windowSize.width * 0.82) : 920
         #else
         let showsShortcuts = true
         let barMaxWidth = WindowLayout.landscapeBarMaxWidth
