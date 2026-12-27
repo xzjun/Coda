@@ -1445,7 +1445,7 @@ private struct ScopeGlassCapsule: View {
     let onSelect: (IOSTab) -> Void
     @GestureState private var dragX: CGFloat = 0
 
-    private var items: [IOSTab.BarItem] { IOSTab.barItems.filter { $0.tab != .find } }
+    private var items: [GlassTabBar.Item] { IOSTab.barItems.filter { $0.tab != .find } }
     private let segmentWidth: CGFloat = 78
     private let height: CGFloat = 46
 
