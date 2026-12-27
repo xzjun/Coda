@@ -551,28 +551,7 @@ struct MainWindow: View {
             .padding(.horizontal, 16)
             .frame(height: 46)
             .background(Color.primary.opacity(0.08), in: Capsule())
-            HStack(spacing: 2) {
-                ForEach(IOSTab.barItems.filter { $0.tab != .find }, id: \.tab) { item in
-                    Button { openShortcut(.tab(item.tab)) } label: {
-                        Text(item.title)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, 14)
-                            .frame(height: 38)
-                            .background {
-                                if item.tab == selectedTab {
-                                    Capsule().fill(Color.primary.opacity(0.14))
-                                }
-                            }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(4)
-            .background(Color.primary.opacity(0.08), in: Capsule())
+            ScopeGlassCapsule(selectedTab: selectedTab) { openShortcut(.tab($0)) }
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: 860)
@@ -1458,6 +1437,56 @@ struct SidebarDestinationView: View {
 /// The iPad sidebar, Apple Music style: folds out from the left over the
 /// current page, full height, with tabs, library shortcuts, the platform
 /// switcher and settings.
+
+/// Apple Music style scope capsule: Liquid Glass surface with a sliding
+/// selection pill you can drag across segments.
+private struct ScopeGlassCapsule: View {
+    let selectedTab: IOSTab
+    let onSelect: (IOSTab) -> Void
+    @GestureState private var dragX: CGFloat = 0
+
+    private var items: [IOSTab.BarItem] { IOSTab.barItems.filter { $0.tab != .find } }
+    private let segmentWidth: CGFloat = 78
+    private let height: CGFloat = 46
+
+    var body: some View {
+        let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? 0
+        let totalWidth = segmentWidth * CGFloat(items.count)
+        let pillX = min(max(CGFloat(selectedIndex) * segmentWidth + dragX, 0),
+                        totalWidth - segmentWidth)
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(Color.primary.opacity(0.14))
+                .frame(width: segmentWidth - 6, height: height - 8)
+                .offset(x: pillX + 3)
+            HStack(spacing: 0) {
+                ForEach(items, id: \.tab) { item in
+                    Text(item.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                        .lineLimit(1)
+                        .frame(width: segmentWidth, height: height)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelect(item.tab) }
+                }
+            }
+        }
+        .frame(width: totalWidth, height: height)
+        .compatGlass(interactive: true, in: Capsule())
+        .contentShape(Capsule())
+        .gesture(
+            DragGesture(minimumDistance: 4)
+                .updating($dragX) { value, state, _ in state = value.translation.width }
+                .onChanged { value in
+                    let x = CGFloat(selectedIndex) * segmentWidth + value.translation.width
+                    let index = min(max(Int((x / segmentWidth).rounded()), 0), items.count - 1)
+                    if items[index].tab != selectedTab { onSelect(items[index].tab) }
+                }
+        )
+        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedTab)
+    }
+}
+
 struct IPadSidebarDrawer: View {
     let selectedTab: IOSTab
     let onClose: () -> Void
