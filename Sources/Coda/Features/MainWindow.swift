@@ -141,6 +141,9 @@ struct MainWindow: View {
         case .home: return $homePath
         case .search: return $searchPath
         case .library: return $libraryPath
+        // 搜索 is an iPhone-only tab; compact Mac/iPad windows never select
+        // it, so it shares 探索's stack here.
+        case .find: return $searchPath
         }
     }
 
@@ -610,6 +613,7 @@ struct MainWindow: View {
         case .home: .home
         case .search: .search
         case .library: .account
+        case .find: .search
         }
         return NavigationStack(path: path) {
             content()
@@ -779,6 +783,7 @@ struct MainWindow: View {
         case .home: homePath = []
         case .search: searchPath = []
         case .library: libraryPath = []
+        case .find: break  // iPhone-only tab, never selected here
         }
     }
 

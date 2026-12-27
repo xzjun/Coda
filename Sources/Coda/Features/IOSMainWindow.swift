@@ -844,6 +844,8 @@ public struct IOSMainWindow: View {
     @State private var homePath: [Destination] = []
     @State private var searchPath: [Destination] = []
     @State private var libraryPath: [Destination] = []
+    @State private var findPath: [Destination] = []
+    @State private var findFocusRequested = false
     @State private var iPadPath: [Destination] = []
 
     public init() {}
@@ -870,7 +872,7 @@ public struct IOSMainWindow: View {
             .environmentObject(player)
             .environmentObject(account)
         .onChange(of: account.sessionRevision) { _ in
-            homePath = []; searchPath = []; libraryPath = []; iPadPath = []
+            homePath = []; searchPath = []; libraryPath = []; findPath = []; iPadPath = []
         }
             .environmentObject(settings)
             .environmentObject(toasts)
@@ -1125,6 +1127,14 @@ public struct IOSMainWindow: View {
                     Image(uiImage: LibraryStackIcon.tabBarImage)
                 }
             }
+            // Dedicated search beside 音乐库: pure search, keyboard up on
+            // arrival. 探索 keeps the 精选 shelves.
+            Tab("搜索", systemImage: "magnifyingglass", value: .find) {
+                tabStack(.find) {
+                    SearchView(query: "", focusRequested: $findFocusRequested,
+                               isDedicatedSearch: true).id(account.sessionRevision)
+                }
+            }
         }
         // A tap on the bar goes through `tabSelection`, so it still pushes the pages;
         // changes made from code (the landscape bar, Cover Flow) are mirrored back.
@@ -1146,13 +1156,19 @@ public struct IOSMainWindow: View {
                     page(.home, width: width) { tabStack(.home) { HomeView() } }
                     page(.search, width: width) { tabStack(.search) { SearchView(query: "").id(account.sessionRevision) } }
                     page(.library, width: width) { tabStack(.library) { LibraryView(showLogin: $showLogin) } }
+                    page(.find, width: width) {
+                        tabStack(.find) {
+                            SearchView(query: "", focusRequested: $findFocusRequested,
+                                       isDedicatedSearch: true).id(account.sessionRevision)
+                        }
+                    }
                 }
             }
             // Changes made under Cover Flow's own row push follow at once.
             .onChange(of: selectedTab) { pagerTab = $0 }
 
             if !isPhoneLandscape {
-                GlassTabBar(items: IOSTab.barItems, selection: tabSelection, onReselect: popToRoot)
+                GlassTabBar(items: IOSTab.phoneBarItems, selection: tabSelection, onReselect: reselect)
                     .frame(height: Theme.Layout.FloatingChrome.tabBarHeight)
                     .padding(.horizontal, Theme.Layout.FloatingChrome.horizontalMargin)
                     .padding(.bottom, Theme.Layout.FloatingChrome.bottomMargin)
@@ -1226,13 +1242,14 @@ public struct IOSMainWindow: View {
     private var tabSelection: Binding<IOSTab> {
         Binding(get: { selectedTab }, set: { tab in
             guard tab != selectedTab else { return }
+            if tab == .find { findFocusRequested = true }
             // Native tab taps have already swapped the pages by now; the push still runs.
             slide(forward: Self.order(of: tab) > Self.order(of: selectedTab), tapped: true) { selectedTab = tab }
         })
     }
 
     private static func order(of tab: IOSTab) -> Int {
-        IOSTab.barItems.firstIndex { $0.tab == tab } ?? 0
+        IOSTab.phoneBarItems.firstIndex { $0.tab == tab } ?? 0
     }
 
     /// Landscape Cover Flow comes in from the side the next page does, and leaves towards
@@ -1310,7 +1327,15 @@ public struct IOSMainWindow: View {
         case .home: homePath = []
         case .search: searchPath = []
         case .library: libraryPath = []
+        case .find: findPath = []
         }
+    }
+
+    /// Tapping the current tab again pops it to root; on 搜索 it also
+    /// brings the keyboard back.
+    private func reselect(_ tab: IOSTab) {
+        popToRoot(tab)
+        if tab == .find { findFocusRequested = true }
     }
 
     private func openDestination(_ destination: Destination) {
@@ -1366,6 +1391,7 @@ public struct IOSMainWindow: View {
         case .home: return $homePath
         case .search: return $searchPath
         case .library: return $libraryPath
+        case .find: return $findPath
         }
     }
 }

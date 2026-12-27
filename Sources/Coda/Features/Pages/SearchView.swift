@@ -326,6 +326,9 @@ final class SearchSession: ObservableObject {
 }
 
 struct SearchView: View {
+    /// The iPhone 搜索 tab: no 精选 shelves under the field, and a focus
+    /// request raises the keyboard. 探索 keeps the shelves and never does.
+    let isDedicatedSearch: Bool
     private var phoneLayout = PhonePageLayout()
     @StateObject private var session: SearchSession
     @ObservedObject private var mode = AggregateMode.shared
@@ -338,7 +341,8 @@ struct SearchView: View {
     @Environment(\.iPadChrome) private var iPadChrome
     #endif
 
-    init(query: String, focusRequested: Binding<Bool> = .constant(false)) {
+    init(query: String, focusRequested: Binding<Bool> = .constant(false), isDedicatedSearch: Bool = false) {
+        self.isDedicatedSearch = isDedicatedSearch
         _focusRequested = focusRequested
         _session = StateObject(wrappedValue: SearchSession(query: query))
         _searchText = State(initialValue: query)
@@ -358,7 +362,7 @@ struct SearchView: View {
             session.setQuery(newValue)
         }
         .appTabRootNavigationTitle(searchText.isEmpty
-                                ? String(localized: "探索")
+                                ? (isDedicatedSearch ? String(localized: "搜索") : String(localized: "探索"))
                                 : String(localized: "搜索：\(searchText)"))
         .onChange(of: mode.searchProviders) { session.platformsChanged(to: $0) }
         .task(id: "\(MusicProviderContext.shared.current.rawValue):keywords:\(searchText)") {
@@ -429,15 +433,23 @@ struct SearchView: View {
         .accessibilityIdentifier("iPadSearchBar")
         .task(id: focusRequested) {
             guard focusRequested else { return }
-            // Only a sidebar click requests focus. Consume it once the field is
-            // visible so returning from a pushed destination cannot replay it.
+            // Only a sidebar click or choosing the iPhone 搜索 tab requests
+            // focus. Consume it once the field is visible so returning from
+            // a pushed destination cannot replay it.
             await Task.yield()
+            if isDedicatedSearch {
+                // Let the tab switch land before raising the keyboard.
+                try? await Task.sleep(for: .milliseconds(350))
+            }
             guard !Task.isCancelled, focusRequested else { return }
             focusRequested = false
             #if os(macOS)
-            // On iPad, opening Explore must not raise the keyboard; the field
-            // focuses only when tapped.
             searchFocused = true
+            #else
+            // On iPad, opening Explore must not raise the keyboard; the field
+            // focuses only when tapped. The dedicated iPhone 搜索 tab is the
+            // opposite: choosing it means the user came to type.
+            if isDedicatedSearch { searchFocused = true }
             #endif
         }
         .onDisappear { searchFocused = false }
@@ -484,6 +496,10 @@ struct SearchView: View {
                                       source: resultsSource(aggregating: aggregating))
                         .id(aggregating ? session.scope.title : "")
                         .contentCrossfade(on: session.scope)
+                } else if isDedicatedSearch {
+                    EmptyStateView(icon: "magnifyingglass",
+                                   title: "搜索歌曲、歌手、专辑、歌单")
+                        .frame(minHeight: 300)
                 } else {
                     // 探索 has no separate 精选 page in any layout: browse here.
                     ExploreShelves()
