@@ -857,7 +857,7 @@ struct WideTopIntegratedBar: View {
             if canGoBack {
                 iconButton("chevron.backward", label: "返回", id: "wideTopBackButton", action: onBack)
             }
-            ForEach(IOSTab.barItems, id: \.tab) { item in
+            ForEach(IOSTab.barItems.filter { $0.tab != .find }, id: \.tab) { item in
                 Button { onSelectTab(item.tab) } label: {
                     Text(item.title)
                         .font(.system(size: 15, weight: .semibold))
