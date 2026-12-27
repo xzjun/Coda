@@ -256,6 +256,10 @@ struct MainWindow: View {
                     onLibraryDestination: { destination in
                         showSidebarDrawer = false
                         openShortcut(.library(destination))
+                    },
+                    onOpenSettings: {
+                        showSidebarDrawer = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSettings() }
                     }
                 )
                 .clearPresentationBackground()
@@ -500,7 +504,8 @@ struct MainWindow: View {
             canToggleCoverFlow: canToggleCoverFlow,
             isCoverFlowEnabled: windowSettings.wideCoverFlowEnabled,
             isSongListPage: isSongListCoverFlowPage,
-            showsSettingsButton: !isShowingSettings,
+            // Settings lives in the sidebar drawer on iPad.
+            showsSettingsButton: false,
             onBack: goBack,
             onOpenSidebar: {
                 #if os(iOS)
@@ -1376,6 +1381,7 @@ struct IPadSidebarDrawer: View {
     let onSelectTab: (IOSTab) -> Void
     let onSearch: () -> Void
     let onLibraryDestination: (Destination) -> Void
+    let onOpenSettings: () -> Void
     @State private var shown = false
 
     private func close() {
@@ -1417,6 +1423,15 @@ struct IPadSidebarDrawer: View {
                     HStack {
                         AccountSwitcherGlassPill(showsSurface: false)
                         Spacer()
+                        Button { onOpenSettings() } label: {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("设置")
                     }
                     .padding(.bottom, 12)
                 }
