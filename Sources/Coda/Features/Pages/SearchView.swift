@@ -469,7 +469,7 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 #if os(iOS)
                 AppTabRootTitleHeader(pageGapBelow: Theme.Spacing.section + 8)
-                if !sidebarExpanded, UIDevice.current.userInterfaceIdiom == .pad || phoneLayout.isEnabled {
+                if !sidebarExpanded, UIDevice.current.userInterfaceIdiom == .pad || (phoneLayout.isEnabled && isDedicatedSearch) {
                     inlineSearchField
                         .padding(.horizontal, phoneLayout.contentInset)
                         .pageHeaderTopPadding(8)
