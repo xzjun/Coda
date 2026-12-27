@@ -523,21 +523,23 @@ struct LandscapeChromeBar: View {
                 // Layer 2: Unclipped Metal icons & lifted refractive magnifier lenses, placed
                 // strictly outside the glass so OS 26 never blurs or refracts the MTKView
                 // layers beneath its backdrop pass.
-                if showsShortcuts {
-                    HStack(spacing: Self.spacing) {
-                        LandscapeShortcutMetalOverlay(
-                            items: LandscapeShortcut.leading,
-                            cellWidth: cell,
-                            engine: leadingEngine,
-                            glassScheme: leadingGlassScheme
-                        )
-                        Spacer(minLength: 0)
-                        LandscapeShortcutMetalOverlay(
-                            items: LandscapeShortcut.trailing,
-                            cellWidth: cell,
-                            engine: trailingEngine,
-                            glassScheme: trailingGlassScheme
-                        )
+                Group {
+                    if showsShortcuts {
+                        HStack(spacing: Self.spacing) {
+                            LandscapeShortcutMetalOverlay(
+                                items: LandscapeShortcut.leading,
+                                cellWidth: cell,
+                                engine: leadingEngine,
+                                glassScheme: leadingGlassScheme
+                            )
+                            Spacer(minLength: 0)
+                            LandscapeShortcutMetalOverlay(
+                                items: LandscapeShortcut.trailing,
+                                cellWidth: cell,
+                                engine: trailingEngine,
+                                glassScheme: trailingGlassScheme
+                            )
+                        }
                     }
                 }
                 .allowsHitTesting(false)
