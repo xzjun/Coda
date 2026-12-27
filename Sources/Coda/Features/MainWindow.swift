@@ -551,6 +551,11 @@ struct MainWindow: View {
         #else
         let namespace: Namespace.ID? = nil
         #endif
+        #if os(iOS)
+        let showsShortcuts = false
+        #else
+        let showsShortcuts = true
+        #endif
         return LandscapeChromeBar(
             current: activeShortcut,
             transitionNamespace: namespace,
@@ -558,9 +563,7 @@ struct MainWindow: View {
             horizontalInset: 20,
             verticalBottomInset: bottomInset,
             maxWidth: WindowLayout.landscapeBarMaxWidth,
-            #if os(iOS)
-            showsShortcuts: false,
-            #endif
+            showsShortcuts: showsShortcuts,
             onSelect: selectLandscapeShortcut
         )
     }
