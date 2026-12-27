@@ -238,7 +238,7 @@ struct MainWindow: View {
             #if os(iOS)
             .fullScreenCover(isPresented: $showSettingsDrawer) {
                 SettingsDrawerView { showSettingsDrawer = false }
-                    .presentationBackground(.clear)
+                    .clearPresentationBackground()
             }
             .fullScreenCover(isPresented: $showSidebarDrawer) {
                 IPadSidebarDrawer(
@@ -261,7 +261,7 @@ struct MainWindow: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSettings() }
                     }
                 )
-                .presentationBackground(.clear)
+                .clearPresentationBackground()
             }
             #endif
             .modifier(FirstLaunchOnboarding())
@@ -1476,6 +1476,22 @@ struct IPadSidebarDrawer: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+#endif
+
+
+#if os(iOS)
+extension View {
+    /// `presentationBackground` needs iOS 16.4; on 16.0-16.3 the cover
+    /// keeps its default background and the drawer still works.
+    @ViewBuilder
+    func clearPresentationBackground() -> some View {
+        if #available(iOS 16.4, *) {
+            presentationBackground(.clear)
+        } else {
+            self
+        }
     }
 }
 #endif
