@@ -22,6 +22,10 @@ struct PlayerBar: View {
 /// Gracefully collapses secondary clusters at narrower window widths.
 struct AdaptiveCapsulePlayerBar: View {
     var transitionNamespace: Namespace.ID? = nil
+    /// iPad: the Cover Flow toggle lives in the player bar's right cluster.
+    var canToggleCoverFlow = false
+    var isCoverFlowEnabled = true
+    var onToggleCoverFlow: (() -> Void)? = nil
 
     @EnvironmentObject private var player: PlayerService
     @EnvironmentObject private var account: AccountStore
@@ -288,6 +292,16 @@ struct AdaptiveCapsulePlayerBar: View {
 
     private func rightUtilityCluster(showsPanelButtons: Bool) -> some View {
         HStack(spacing: 4) {
+            if canToggleCoverFlow, let onToggleCoverFlow {
+                AppleMusicPillIconButton(
+                    icon: isCoverFlowEnabled ? "square.grid.2x2" : "rectangle.stack",
+                    label: isCoverFlowEnabled ? "切换到一般样式" : "切换到封面流",
+                    size: 16.5,
+                    active: isCoverFlowEnabled,
+                    disabled: false,
+                    action: onToggleCoverFlow
+                )
+            }
             if showsPanelButtons {
                 AppleMusicPillIconButton(
                     icon: "quote.bubble",

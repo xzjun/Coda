@@ -572,8 +572,10 @@ struct MainWindow: View {
         #endif
         #if os(iOS)
         let showsShortcuts = false
+        let barMaxWidth: CGFloat = 920
         #else
         let showsShortcuts = true
+        let barMaxWidth = WindowLayout.landscapeBarMaxWidth
         #endif
         return LandscapeChromeBar(
             current: activeShortcut,
@@ -581,8 +583,11 @@ struct MainWindow: View {
             usesAdaptivePlayer: true,
             horizontalInset: 20,
             verticalBottomInset: bottomInset,
-            maxWidth: WindowLayout.landscapeBarMaxWidth,
+            maxWidth: barMaxWidth,
             showsShortcuts: showsShortcuts,
+            canToggleCoverFlow: showsShortcuts ? false : canToggleCoverFlow,
+            isCoverFlowEnabled: windowSettings.wideCoverFlowEnabled,
+            onToggleCoverFlow: toggleCoverFlow,
             onSelect: selectLandscapeShortcut
         )
     }

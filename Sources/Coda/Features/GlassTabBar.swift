@@ -466,6 +466,9 @@ struct LandscapeChromeBar: View {
     /// False on iPad wide windows, where navigation lives in the integrated
     /// top bar and the bottom bar carries only the player.
     var showsShortcuts = true
+    var canToggleCoverFlow = false
+    var isCoverFlowEnabled = true
+    var onToggleCoverFlow: (() -> Void)? = nil
     let onSelect: (LandscapeShortcut) -> Void
 
     /// The item just chosen, marked at once. The page itself may follow later and
@@ -502,7 +505,12 @@ struct LandscapeChromeBar: View {
                         )
                     }
                     if usesAdaptivePlayer {
-                        AdaptiveCapsulePlayerBar(transitionNamespace: transitionNamespace)
+                        AdaptiveCapsulePlayerBar(
+                            transitionNamespace: transitionNamespace,
+                            canToggleCoverFlow: canToggleCoverFlow,
+                            isCoverFlowEnabled: isCoverFlowEnabled,
+                            onToggleCoverFlow: onToggleCoverFlow
+                        )
                             .frame(maxWidth: .infinity)
                     } else {
                         IOSMiniPlayerBar(presentation: .legacyOverlay, transitionNamespace: transitionNamespace)
