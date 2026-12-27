@@ -115,7 +115,8 @@ struct AggregateFeaturedRow: View, Equatable {
     private var phoneLayout = PhonePageLayout()
 
     /// Before the first platform's page exists, the row is all placeholders.
-    init(slots: [AggregateFeatureSlot], resetKey: String) {
+    init(slots: [AggregateFeatureSlot], resetKey: String, title: String? = "专属精选推荐") {
+        self.title = title
         self.slots = slots.isEmpty ? (0..<5).map { .placeholder(id: "initial\($0)") } : slots
         self.resetKey = resetKey
     }
