@@ -1470,6 +1470,7 @@ struct IPadSidebarDrawer: View {
                 .padding(.leading, 12)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .ignoresSafeArea()
     }
 

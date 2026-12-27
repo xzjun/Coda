@@ -363,6 +363,7 @@ struct SettingsDrawerView: View {
                 .padding(.trailing, 12)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .ignoresSafeArea()
     }
 }
