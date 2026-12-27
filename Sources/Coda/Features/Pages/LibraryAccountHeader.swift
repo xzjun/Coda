@@ -309,9 +309,11 @@ extension View {
     }
 }
 
-/// One main avatar — the first account that has one — with every signed-in
-/// platform's mark as a small badge at its lower right. Shown only: the
-/// avatar takes no taps.
+/// Every signed-in account's avatar fanned out like cards: accounts with a
+/// real avatar in front, the rest peeking out behind, at most three circles
+/// with any remainder folded into a "+N" circle. Placeholders are opaque and
+/// carry the platform's mark, so nothing shows through them. Shown only:
+/// the stack takes no taps.
 private struct LibraryAvatarStack: View {
     typealias Entry = LibraryAccountEntry
 
@@ -319,68 +321,81 @@ private struct LibraryAvatarStack: View {
     let side: CGFloat
     let fansOut: Bool
 
-    private var mainEntry: Entry? {
-        entries.first { !($0.avatarURL ?? "").isEmpty } ?? entries.first
+    /// Accounts with an avatar first, keeping the platform order within each
+    /// group, so a placeholder never covers a photo.
+    private var ordered: [Entry] {
+        entries.filter { !($0.avatarURL ?? "").isEmpty }
+            + entries.filter { ($0.avatarURL ?? "").isEmpty }
     }
 
-    private var badgeSide: CGFloat { side * 0.36 }
-    private var shownBadges: Int { min(entries.count, 3) }
-    private var overflow: Int { max(entries.count - shownBadges, 0) }
+    private var step: CGFloat { fansOut ? side * 0.4 : 20 }
+    /// Circles drawn: up to three avatars, or two avatars plus the overflow.
+    private var shownCount: Int { min(ordered.count, 3) }
+    private var overflow: Int { max(ordered.count - 2, 0) }
+    private var hasOverflow: Bool { ordered.count > 3 }
+    private var circleCount: Int { hasOverflow ? 3 : shownCount }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            if let mainEntry {
-                CachedAsyncImage(url: mainEntry.avatarURL.flatMap(URL.init(string:))) { placeholder }
-                    .frame(width: side, height: side)
-                    .clipShape(Circle())
-            } else {
-                placeholder
+        ZStack(alignment: .leading) {
+            if ordered.isEmpty {
+                placeholder(for: nil)
                     .frame(width: side, height: side)
                     .clipShape(Circle())
             }
-            if !entries.isEmpty {
-                badges
-                    .offset(x: badgeSide * 0.35, y: badgeSide * 0.1)
+            ForEach(Array(ordered.prefix(hasOverflow ? 2 : shownCount).enumerated()), id: \.element.id) { depth, entry in
+                avatar(entry)
+                    .frame(width: side, height: side)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(.background, lineWidth: depth == 0 ? 0 : 2))
+                    .scaleEffect(fansOut ? 1 : 1 - CGFloat(depth) * 0.1, anchor: .trailing)
+                    .offset(x: CGFloat(depth) * step)
+                    .zIndex(Double(circleCount - depth))
+            }
+            if hasOverflow {
+                overflowCircle
+                    .frame(width: side, height: side)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(.background, lineWidth: 2))
+                    .scaleEffect(fansOut ? 1 : 0.8, anchor: .trailing)
+                    .offset(x: 2 * step)
+                    .zIndex(0)
             }
         }
-        .frame(width: side + badgeSide * 0.35, height: side, alignment: .leading)
+        .frame(width: side + CGFloat(max(circleCount - 1, 0)) * step, height: side, alignment: .leading)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: fansOut)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entries.isEmpty ? String(localized: "未登录") : entries.map(\.nickname).joined(separator: "、"))
     }
 
-    private var badges: some View {
-        HStack(spacing: -badgeSide * 0.28) {
-            ForEach(Array(entries.prefix(shownBadges))) { entry in
-                badge {
-                    PlatformMark(provider: entry.provider, size: badgeSide * 0.55)
-                }
-            }
-            if overflow > 0 {
-                badge {
-                    Text(verbatim: "+\(overflow)")
-                        .font(.system(size: badgeSide * 0.42, weight: .bold))
-                }
-            }
-        }
+    @ViewBuilder
+    private func avatar(_ entry: Entry) -> some View {
+        CachedAsyncImage(url: entry.avatarURL.flatMap(URL.init(string:))) { placeholder(for: entry) }
     }
 
-    private func badge(@ViewBuilder content: () -> some View) -> some View {
+    private var overflowCircle: some View {
         ZStack {
-            Circle().fill(.background)
-            Circle().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
-            content()
-        }
-        .frame(width: badgeSide, height: badgeSide)
-    }
-
-    private var placeholder: some View {
-        ZStack {
-            // Opaque, so nothing behind it shows through.
             Rectangle().fill(.background)
             Rectangle().fill(.quaternary)
-            Image(systemName: "person.fill")
-                .font(.system(size: side * 0.4))
+            Text(verbatim: "+\(overflow)")
+                .font(.system(size: side * 0.3, weight: .bold))
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func placeholder(for entry: Entry?) -> some View {
+        ZStack {
+            // Opaque, so the avatar behind it does not show through.
+            Rectangle().fill(.background)
+            Rectangle().fill(.quaternary)
+            if let entry {
+                PlatformMark(provider: entry.provider, size: side * 0.38)
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "person.fill")
+                    .font(.system(size: side * 0.4))
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }
