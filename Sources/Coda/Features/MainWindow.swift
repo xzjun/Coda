@@ -124,6 +124,12 @@ struct MainWindow: View {
     @State private var libraryPath: [Destination] = []
     @State private var searchFocusRequested = false
     @State private var showLogin = false
+    #if os(iOS)
+    /// iPad landscape: settings slide in as a full-height card from the
+    /// right instead of pushing a full page. Portrait keeps the push.
+    @State private var showSettingsDrawer = false
+    @State private var windowSize: CGSize = .zero
+    #endif
     @State private var coverFlowAnimatesSlide = true
     @State private var mainColumnGeometry = MainColumnGeometry()
 
@@ -228,6 +234,12 @@ struct MainWindow: View {
             }
             #endif
             .loginSheet(isPresented: $showLogin)
+            #if os(iOS)
+            .fullScreenCover(isPresented: $showSettingsDrawer) {
+                SettingsDrawerView { showSettingsDrawer = false }
+                    .presentationBackground(.clear)
+            }
+            #endif
             .modifier(FirstLaunchOnboarding())
             #if os(macOS)
             // iOS presents Now Playing exclusively in IOSMainWindow. Adding it
@@ -270,6 +282,7 @@ struct MainWindow: View {
                             (scenePhase == .active ? horizontalSizeClass : (activeSizeClass ?? horizontalSizeClass)))
                     .frame(width: size.width, height: size.height)
                     .onAppear {
+                        windowSize = viewport.size
                         if scenePhase == .active {
                             compactWindowLayout = viewport.size.width < WindowLayout.compactWidth
                             activeSizeClass = horizontalSizeClass
@@ -281,6 +294,7 @@ struct MainWindow: View {
                         if scenePhase == .active { activeSizeClass = sizeClass }
                     }
                     .onChange(of: viewport.size) { next in
+                        windowSize = next
                         if scenePhase == .active {
                             compactWindowLayout = WindowLayout.resolveCompact(width: next.width, current: compactWindowLayout)
                             mainColumnGeometry.update(.init(frame: CGRect(origin: .zero, size: next)))
@@ -784,6 +798,15 @@ struct MainWindow: View {
 
     private func openSettings() {
         guard !isShowingSettings else { return }
+        #if os(iOS)
+        // iPad landscape: a full-height card slides in from the right.
+        // Portrait (and compact windows) keep the full-page push.
+        if UIDevice.current.userInterfaceIdiom == .pad,
+           !compactWindowLayout, windowSize.width > windowSize.height {
+            showSettingsDrawer = true
+            return
+        }
+        #endif
         if isCoverFlowUp {
             // Leave Cover Flow smoothly when opening Settings from a Cover Flow page.
             slide(forward: true) {

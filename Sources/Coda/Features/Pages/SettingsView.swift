@@ -316,3 +316,55 @@ private struct AboutSettingsPage: View {
             .settingsPageTitle("关于")
     }
 }
+
+#if os(iOS)
+/// iPad landscape settings: a full-height card sliding in from the right
+/// over the current page, with its own navigation stack so sub-pages drill
+/// down inside the card. Portrait keeps the full-page push.
+struct SettingsDrawerView: View {
+    let onClose: () -> Void
+    @State private var path: [Destination] = []
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .trailing) {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .onTapGesture { onClose() }
+                    .accessibilityLabel("关闭设置")
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("设置")
+                            .font(.system(size: 20, weight: .bold))
+                        Spacer()
+                        Button { onClose() } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 24))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("关闭")
+                    }
+                    .padding(.leading, 20)
+                    .padding(.trailing, 8)
+                    .padding(.top, 12)
+                    NavigationStack(path: $path) {
+                        SettingsView()
+                            .appDestinations()
+                    }
+                }
+                .frame(width: min(430, proxy.size.width * 0.42))
+                .frame(maxHeight: .infinity)
+                .background(Theme.LikedMusic.background(colorScheme))
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24))
+                .shadow(color: .black.opacity(0.45), radius: 24, x: -8)
+                .transition(.move(edge: .trailing))
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+#endif
