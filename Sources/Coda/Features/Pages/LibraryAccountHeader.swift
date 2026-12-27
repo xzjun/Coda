@@ -309,9 +309,9 @@ extension View {
     }
 }
 
-/// Every signed-in account's avatar, the first one in front. Wide, they all sit
-/// side by side; narrow, at most two peek out from behind the first. Shown only:
-/// the stack takes no taps.
+/// One main avatar — the first account that has one — with every signed-in
+/// platform's mark as a small badge at its lower right. Shown only: the
+/// avatar takes no taps.
 private struct LibraryAvatarStack: View {
     typealias Entry = LibraryAccountEntry
 
@@ -319,41 +319,64 @@ private struct LibraryAvatarStack: View {
     let side: CGFloat
     let fansOut: Bool
 
-    private var step: CGFloat { fansOut ? side * 0.4 : 14 }
-    private var shownBehind: Int { min(max(entries.count - 1, 0), fansOut ? entries.count : 2) }
+    private var mainEntry: Entry? {
+        entries.first { !($0.avatarURL ?? "").isEmpty } ?? entries.first
+    }
+
+    private var badgeSide: CGFloat { side * 0.36 }
+    private var shownBadges: Int { min(entries.count, 3) }
+    private var overflow: Int { max(entries.count - shownBadges, 0) }
 
     var body: some View {
-        let behind = shownBehind
-        ZStack(alignment: .leading) {
-            if entries.isEmpty {
+        ZStack(alignment: .bottomTrailing) {
+            if let mainEntry {
+                CachedAsyncImage(url: mainEntry.avatarURL.flatMap(URL.init(string:))) { placeholder }
+                    .frame(width: side, height: side)
+                    .clipShape(Circle())
+            } else {
                 placeholder
                     .frame(width: side, height: side)
                     .clipShape(Circle())
             }
-            ForEach(Array(entries.prefix(behind + 1).enumerated()), id: \.element.id) { depth, entry in
-                avatar(entry)
-                    .frame(width: side, height: side)
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(.background, lineWidth: depth == 0 ? 0 : 2))
-                    .scaleEffect(fansOut ? 1 : 1 - CGFloat(depth) * 0.12, anchor: .trailing)
-                    .offset(x: CGFloat(depth) * step)
-                    .opacity(fansOut || depth == 0 ? 1 : 0.75 - Double(depth) * 0.15)
-                    .zIndex(Double(entries.count - depth))
+            if !entries.isEmpty {
+                badges
+                    .offset(x: badgeSide * 0.35, y: badgeSide * 0.1)
             }
         }
-        .frame(width: side + CGFloat(behind) * step, height: side, alignment: .leading)
-        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: fansOut)
+        .frame(width: side + badgeSide * 0.35, height: side, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entries.isEmpty ? String(localized: "未登录") : entries.map(\.nickname).joined(separator: "、"))
     }
 
-    @ViewBuilder
-    private func avatar(_ entry: Entry) -> some View {
-        CachedAsyncImage(url: entry.avatarURL.flatMap(URL.init(string:))) { placeholder }
+    private var badges: some View {
+        HStack(spacing: -badgeSide * 0.28) {
+            ForEach(Array(entries.prefix(shownBadges))) { entry in
+                badge {
+                    PlatformMark(provider: entry.provider, size: badgeSide * 0.55)
+                }
+            }
+            if overflow > 0 {
+                badge {
+                    Text(verbatim: "+\(overflow)")
+                        .font(.system(size: badgeSide * 0.42, weight: .bold))
+                }
+            }
+        }
+    }
+
+    private func badge(@ViewBuilder content: () -> some View) -> some View {
+        ZStack {
+            Circle().fill(.background)
+            Circle().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
+            content()
+        }
+        .frame(width: badgeSide, height: badgeSide)
     }
 
     private var placeholder: some View {
         ZStack {
+            // Opaque, so nothing behind it shows through.
+            Rectangle().fill(.background)
             Rectangle().fill(.quaternary)
             Image(systemName: "person.fill")
                 .font(.system(size: side * 0.4))
