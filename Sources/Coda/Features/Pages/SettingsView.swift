@@ -354,15 +354,15 @@ struct SettingsDrawerView: View {
                     }
                 }
                 .frame(width: min(320, proxy.size.width * 0.8))
-                .frame(height: min(proxy.size.height * 0.84, 920))
+                .frame(height: max(0, proxy.size.height - 24))
                 .background(Theme.LikedMusic.background(colorScheme))
                 // A floating drawer card: inset from every edge, all
                 // four corners rounded.
                 .clipShape(RoundedRectangle(cornerRadius: 24))
                 .shadow(color: .black.opacity(0.45), radius: 24, x: -8)
+                .padding(.vertical, 12)
                 .padding(.trailing, 12)
             }
-            .frame(maxHeight: .infinity, alignment: .center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .ignoresSafeArea()
