@@ -515,7 +515,7 @@ struct MainWindow: View {
         WideTopIntegratedBar(
             canGoBack: !activePath.isEmpty,
             selectedTab: selectedTab,
-            canToggleCoverFlow: canToggleCoverFlow,
+            canToggleCoverFlow: false,
             isCoverFlowEnabled: windowSettings.wideCoverFlowEnabled,
             isSongListPage: isSongListCoverFlowPage,
             // Settings lives in the sidebar drawer on iPad.
