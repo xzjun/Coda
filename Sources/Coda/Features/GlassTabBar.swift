@@ -10,15 +10,14 @@ enum IOSTab: Hashable {
 extension IOSTab {
     /// Bottom navigation order for compact Mac/iPad windows.
     static let barItems: [GlassTabBar.Item] = [
-        .init(tab: .home, title: "推荐", icon: "house"),
-        .init(tab: .search, title: "探索", icon: "safari"),
+        .init(tab: .home, title: "主页", icon: "house"),
+        .init(tab: .search, title: "推荐", icon: "sparkles"),
         .init(tab: .library, title: "音乐库", icon: NavigationSymbol.library),
-    ]
-
-    /// iPhone bottom navigation: the same three, plus 搜索 beside 音乐库.
-    static let phoneBarItems: [GlassTabBar.Item] = barItems + [
         .init(tab: .find, title: "搜索", icon: "magnifyingglass"),
     ]
+
+    /// iPhone bottom navigation: the same four.
+    static let phoneBarItems: [GlassTabBar.Item] = barItems
 }
 
 private struct CompactWindowLayoutKey: EnvironmentKey {
