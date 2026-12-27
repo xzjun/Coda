@@ -103,10 +103,12 @@ private struct HomeRecentShelf: View {
 }
 
 /// 「专属精选推荐」: one row of tall cards across all platforms.
-private struct AggregateFeaturedRow: View, Equatable {
+struct AggregateFeaturedRow: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.slots == rhs.slots && lhs.resetKey == rhs.resetKey
+        lhs.slots == rhs.slots && lhs.resetKey == rhs.resetKey && lhs.title == rhs.title
     }
+
+    var title: String? = "专属精选推荐"
 
     private let slots: [AggregateFeatureSlot]
     private let resetKey: String
@@ -120,10 +122,12 @@ private struct AggregateFeaturedRow: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            Text("专属精选推荐")
-                .font(Theme.Typography.sectionTitle.bold())
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, phoneLayout.contentInset)
+            if let title {
+                Text(LocalizedStringKey(title))
+                    .font(Theme.Typography.sectionTitle.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, phoneLayout.contentInset)
+            }
             HorizontalPagingScrollView(itemCount: slots.count, resetKey: resetKey,
                                        pageSize: 10, horizontalInset: phoneLayout.contentInset,
                                        spacing: Theme.Spacing.control,

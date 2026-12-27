@@ -6,9 +6,14 @@ struct ExploreShelves: View {
     @EnvironmentObject private var account: AccountStore
     @ObservedObject private var aggregate = AggregateMode.shared
     @ObservedObject private var catalog = ExploreCatalog.shared
+    @StateObject private var homeModel = AggregateHomeModel.shared
 
     var body: some View {
         PageSectionStack(spacing: HomeLayout.sectionSpacing) {
+            // Apple Music 新发现 opens with large hero cards.
+            AggregateFeaturedRow(slots: homeModel.featureSlots, resetKey: "explore", title: nil)
+                .equatable()
+                .pageSection(kind: "explore-hero", estimatedHeight: 380)
             if aggregate.browsingProviders.contains(where: { $0.supports(.toplists) }) {
                 ExploreToplists(providers: aggregate.browsingProviders)
                     .pageSection(kind: "explore-toplists", estimatedHeight: 620)
@@ -112,6 +117,7 @@ struct ExploreCategoryView: View {
     @EnvironmentObject private var account: AccountStore
     @ObservedObject private var aggregate = AggregateMode.shared
     @ObservedObject private var catalog = ExploreCatalog.shared
+    @StateObject private var homeModel = AggregateHomeModel.shared
     @ObservedObject private var model: ExploreCategoryModel
 
     init(category: String) {
