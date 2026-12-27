@@ -362,7 +362,7 @@ struct SettingsDrawerView: View {
                             .appDestinations()
                     }
                 }
-                .frame(width: min(430, max(320, proxy.size.width * 0.42), proxy.size.width * 0.9))
+                .frame(width: min(320, proxy.size.width * 0.8))
                 .frame(maxHeight: .infinity)
                 .background(Theme.LikedMusic.background(colorScheme))
                 // A floating drawer card: inset from every edge, all
