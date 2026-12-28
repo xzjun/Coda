@@ -1480,7 +1480,7 @@ struct ScopeGlassCapsule: View {
                     Capsule().fill(Color.primary.opacity(0.16))
                 }
             }
-                .frame(width: segmentWidth - 6, height: dragging ? height + 14 : height - 8)
+                .frame(width: dragging ? segmentWidth + 8 : segmentWidth - 6, height: dragging ? height + 6 : height - 8)
                 .shadow(color: .black.opacity(dragging ? 0.22 : 0.08), radius: dragging ? 14 : 5, y: 3)
                 .offset(x: pillX + 3)
                 .animation(.spring(response: 0.32, dampingFraction: 0.82), value: dragging)
@@ -1640,7 +1640,7 @@ struct ClearGlassLens: ViewModifier {
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *) {
-            content.background(Color.primary.opacity(0.05), in: Capsule()).glassEffect(.clear.interactive(), in: Capsule())
+            content.glassEffect(.clear.interactive(), in: Capsule())
         } else {
             content.background(Color.primary.opacity(0.08), in: Capsule()).overlay(Capsule().stroke(Color.primary.opacity(0.25), lineWidth: 1))
         }
