@@ -1675,7 +1675,7 @@ extension View {
 struct ClearGlassLens: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            content.glassEffect(.clear.interactive(), in: Capsule())
+            content.glassEffect(.regular.tint(.white.opacity(0.12)).interactive(), in: Capsule())
         } else {
             content.background(.ultraThinMaterial, in: Capsule())
         }
