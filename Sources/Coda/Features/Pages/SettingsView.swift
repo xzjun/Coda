@@ -361,6 +361,19 @@ struct SettingsDrawerView: View {
                 // four corners rounded.
                 .clipShape(RoundedRectangle(cornerRadius: 24))
                 .shadow(color: .black.opacity(0.45), radius: 24, x: -8)
+                .overlay(alignment: .topLeading) {
+                    if !path.isEmpty {
+                        Button { path.removeLast() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 40, height: 40)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(14)
+                    }
+                }
                 .padding(.vertical, 12)
                 .padding(.trailing, 12)
             }
