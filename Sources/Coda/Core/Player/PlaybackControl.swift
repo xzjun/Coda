@@ -20,5 +20,17 @@ public enum PlaybackControl {
     public static func previous() {
         PlayerService.shared.previous()
     }
+
+    /// Plays a song from the large widget's recent list: the whole local
+    /// history becomes the queue, starting at the tapped song — the same
+    /// queue the home 最近播放 shelf and the recents page play.
+    @MainActor
+    public static func playRecent(trackID: Int) async {
+        await LocalPlaybackHistory.shared.load()
+        let tracks = LocalPlaybackHistory.shared.tracks
+        guard let track = tracks.first(where: { $0.id == trackID }) else { return }
+        PlayerService.shared.play(tracks: tracks, source: .none,
+                                  startAt: track, context: .recents)
+    }
 }
 #endif

@@ -148,6 +148,20 @@ enum NowPlayingActivityShared {
         /// differs from its own resolved group, the two sides are not
         /// sharing a container. Optional so older snapshots decode.
         var appGroup: String?
+        /// Recently played songs for the large / extra-large widget's
+        /// Apple Music-style list (newest first, current track excluded,
+        /// at most five). Optional so older snapshots still decode.
+        var recent: [RecentItem]?
+
+        /// One row of the recent list. The cover travels as a small JPEG
+        /// in the App Group container, like the now-playing artwork;
+        /// `trackID` is what the row's play intent hands back to the app.
+        struct RecentItem: Codable {
+            var trackID: Int
+            var title: String
+            var artist: String
+            var artworkFileName: String?
+        }
     }
 
     static var widgetSnapshotURL: URL? {

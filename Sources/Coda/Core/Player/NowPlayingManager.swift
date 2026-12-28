@@ -35,6 +35,15 @@ final class NowPlayingManager {
     /// Quality label last written into the widget snapshot (with its track
     /// title), so quality updates only reload the timeline on real changes.
     private var widgetQualitySignature: String?
+    /// Recent-list rows last written into the widget snapshot (track ids
+    /// + artwork names), so history/artwork updates only reload the
+    /// timeline when the list actually changes.
+    private var widgetRecentSignature: String?
+    /// Recent covers already written to the App Group container, by
+    /// track id; in-flight fetches are tracked so a snapshot rewrite
+    /// doesn't start duplicates.
+    private var widgetRecentArtwork: [Int: String] = [:]
+    private var widgetRecentArtworkInFlight: Set<Int> = []
     #endif
 
     private init() {}
@@ -174,6 +183,18 @@ final class NowPlayingManager {
             .removeDuplicates()
             .sink { [weak self] _ in self?.refreshWidgetSnapshotForQualityChange() }
             .store(in: &playbackStateCancellables)
+
+        // The large widget's recent list comes from the local history,
+        // which loads asynchronously and grows as songs play. Rewrite
+        // the snapshot when it changes; the signature check inside
+        // keeps unchanged lists from burning timeline reloads.
+        LocalPlaybackHistory.shared.$records
+            .sink { [weak self] _ in self?.refreshWidgetSnapshotForRecentChange() }
+            .store(in: &playbackStateCancellables)
+        Task {
+            await LocalPlaybackHistory.shared.load()
+            refreshWidgetSnapshotForRecentChange()
+        }
         #endif
     }
 
@@ -288,6 +309,7 @@ final class NowPlayingManager {
         widgetArtworkFileName = nil
         widgetLyricSignature = nil
         widgetQualitySignature = nil
+        widgetRecentSignature = nil
         if let url = NowPlayingActivityShared.widgetSnapshotURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -375,15 +397,113 @@ final class NowPlayingManager {
         // with the quality of the track it describes.
         let quality = player?.currentTrack?.name == title ? widgetQualityLabel : nil
         widgetQualitySignature = quality.map { "\(title)|\($0)" }
+        // Recent list for the large / extra-large widget: newest first,
+        // current track excluded (it is the header), at most five rows.
+        let currentID = player?.currentTrack?.name == title
+            ? player?.currentTrack?.id : nil
+        let recentTracks = Array(LocalPlaybackHistory.shared.records
+            .map(\.song)
+            .filter { $0.id != currentID }
+            .prefix(5))
+        let recent = recentTracks.map { track in
+            NowPlayingActivityShared.WidgetSnapshot.RecentItem(
+                trackID: track.id, title: track.name,
+                artist: track.artistNames,
+                artworkFileName: widgetRecentArtworkFileName(for: track.id))
+        }
+        widgetRecentSignature = Self.recentSignature(recent)
         let snapshot = NowPlayingActivityShared.WidgetSnapshot(
             title: title, artist: artist, album: album, isPlaying: isPlaying,
             artworkFileName: widgetArtworkFileName, updatedAt: updatedAt,
             elapsed: elapsed, duration: duration > 0 ? duration : nil,
             lyricLines: lyricLines, quality: quality,
-            appGroup: NowPlayingActivityShared.resolvedAppGroupIdentifier)
+            appGroup: NowPlayingActivityShared.resolvedAppGroupIdentifier,
+            recent: recent.isEmpty ? nil : recent)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
+        fetchWidgetRecentArtwork(for: recentTracks)
+    }
+
+    private static func recentSignature(
+        _ recent: [NowPlayingActivityShared.WidgetSnapshot.RecentItem]
+    ) -> String {
+        recent.map { "\($0.trackID):\($0.artworkFileName ?? "-")" }
+            .joined(separator: ",")
+    }
+
+    /// Cover file for a recent row if it is already in the container
+    /// (written this launch or a previous one).
+    private func widgetRecentArtworkFileName(for trackID: Int) -> String? {
+        if let name = widgetRecentArtwork[trackID] { return name }
+        let name = "widget-recent-\(trackID).jpg"
+        guard let container = NowPlayingActivityShared.containerURL,
+              FileManager.default.fileExists(
+                atPath: container.appendingPathComponent(name).path)
+        else { return nil }
+        widgetRecentArtwork[trackID] = name
+        return name
+    }
+
+    /// Rewrites the widget snapshot when the recent list changes
+    /// (history loaded, a new song recorded, a cover landed).
+    private func refreshWidgetSnapshotForRecentChange() {
+        guard let player, let track = player.currentTrack else { return }
+        let recent = LocalPlaybackHistory.shared.records
+            .map(\.song)
+            .filter { $0.id != track.id }
+            .prefix(5)
+            .map { song in
+                NowPlayingActivityShared.WidgetSnapshot.RecentItem(
+                    trackID: song.id, title: song.name,
+                    artist: song.artistNames,
+                    artworkFileName: widgetRecentArtworkFileName(for: song.id))
+            }
+        guard Self.recentSignature(recent) != widgetRecentSignature else { return }
+        writeWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
+                            isPlaying: player.isPlaying, elapsed: player.livePlaybackTime,
+                            duration: player.duration, updatedAt: Date())
+    }
+
+    /// Recent-row covers travel as small JPEGs in the App Group
+    /// container, like the now-playing artwork; the widget cannot
+    /// fetch remote images. When a cover lands the snapshot is
+    /// rewritten so the row picks it up.
+    private func fetchWidgetRecentArtwork(for tracks: [Track]) {
+        let missing = tracks.filter {
+            widgetRecentArtworkFileName(for: $0.id) == nil
+                && !widgetRecentArtworkInFlight.contains($0.id)
+                && $0.album.picUrl != nil
+        }
+        guard !missing.isEmpty,
+              let container = NowPlayingActivityShared.containerURL else { return }
+        for track in missing { widgetRecentArtworkInFlight.insert(track.id) }
+        Task { [weak self] in
+            var landed = false
+            for track in missing {
+                guard let url = track.album.picUrl?.resizedImageURL(200),
+                      let image = await ImageCache.shared.image(for: url)
+                else { continue }
+                let name = "widget-recent-\(track.id).jpg"
+                let target = CGSize(width: 160, height: 160)
+                let resized = UIGraphicsImageRenderer(size: target).image { _ in
+                    image.draw(in: CGRect(origin: .zero, size: target))
+                }
+                guard let data = resized.jpegData(compressionQuality: 0.8),
+                      (try? data.write(
+                        to: container.appendingPathComponent(name),
+                        options: [.atomic,
+                                  .completeFileProtectionUntilFirstUserAuthentication])) != nil
+                else { continue }
+                self?.widgetRecentArtwork[track.id] = name
+                landed = true
+            }
+            guard let self else { return }
+            for track in missing {
+                self.widgetRecentArtworkInFlight.remove(track.id)
+            }
+            if landed { self.refreshWidgetSnapshotForRecentChange() }
+        }
     }
 
     /// The widget cannot fetch remote images, so the cover travels as a

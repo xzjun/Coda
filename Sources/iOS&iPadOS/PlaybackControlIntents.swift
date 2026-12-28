@@ -53,3 +53,33 @@ struct PreviousTrackIntent: AudioPlaybackIntent {
         return .result()
     }
 }
+
+/// Tapping a row in the large / extra-large widget's recent list.
+/// The track id travels as an intent parameter; perform() runs in the
+/// app process like the transport intents above.
+@available(iOS 17.0, *)
+struct PlayRecentTrackIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "播放最近歌曲"
+    static var openAppWhenRun = false
+
+    @Parameter(title: "歌曲 ID")
+    var trackID: Int
+
+    init() {}
+
+    init(trackID: Int) {
+        self.trackID = trackID
+    }
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("播放最近歌曲 \(\.$trackID)")
+    }
+
+    func perform() async throws -> some IntentResult {
+        #if !CODA_WIDGET
+        await PlaybackControl.playRecent(trackID: trackID)
+        #endif
+        WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
+        return .result()
+    }
+}
