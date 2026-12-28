@@ -12,7 +12,7 @@ struct NowPlayingWidget: Widget {
         }
         .configurationDisplayName("正在播放")
         .description("显示当前歌曲封面、歌名、歌手和歌词")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
     }
 
@@ -163,15 +163,27 @@ private struct NowPlayingWidgetView: View {
     var body: some View {
         Group {
             if let snapshot {
-                if family == .systemMedium {
+                switch family {
+                case .systemExtraLarge:
+                    extraLarge(snapshot)
+                case .systemLarge:
+                    large(snapshot)
+                case .systemMedium:
                     medium(snapshot)
-                } else {
+                default:
                     small(snapshot)
                 }
-            } else if family == .systemMedium {
-                idleMedium
             } else {
-                idleSmall
+                switch family {
+                case .systemExtraLarge:
+                    idleExtraLarge
+                case .systemLarge:
+                    idleLarge
+                case .systemMedium:
+                    idleMedium
+                default:
+                    idleSmall
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -195,12 +207,12 @@ private struct NowPlayingWidgetView: View {
                 if let artwork {
                     artworkView(artwork)
                         .frame(width: geo.size.width, height: geo.size.height)
-                        .blur(radius: family == .systemMedium ? 40 : 0)
+                        .blur(radius: family == .systemSmall ? 0 : 40)
                         // Scale past the edges so the blur's transparent
                         // fringe never shows as a dark rim.
-                        .scaleEffect(family == .systemMedium ? 1.3 : 1.15)
+                        .scaleEffect(family == .systemSmall ? 1.15 : 1.3)
                         .clipped()
-                    if family == .systemMedium {
+                    if family != .systemSmall {
                         LinearGradient(
                             colors: [.black.opacity(0.06), .black.opacity(0.26)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
@@ -308,6 +320,115 @@ private struct NowPlayingWidgetView: View {
             }
         }
         .padding(contentPadding)
+    }
+
+
+    /// Large: big cover on top, title/artist/lyric centred below,
+    /// quality capsule top-right, controls at the bottom. Same blurred
+    /// artwork background as medium.
+    private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                artworkCard(size: min(geo.size.width - contentPadding * 2,
+                                      geo.size.height * 0.52))
+                Text(snapshot.title)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                    .padding(.top, 14)
+                Text(snapshot.artist)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                    .padding(.top, 3)
+                if let lyricLine = entry.lyricLine {
+                    Text(lyricLine)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                        .padding(.top, 8)
+                        .contentTransition(.opacity)
+                } else if !snapshot.album.isEmpty {
+                    HStack(spacing: 4) {
+                        Image(systemName: "opticaldisc")
+                            .font(.system(size: 11))
+                        Text(snapshot.album)
+                            .font(.system(size: 12))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(.white.opacity(0.62))
+                    .padding(.top, 8)
+                }
+                Spacer(minLength: 0)
+                controls(snapshot, buttonSize: 32)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(contentPadding)
+        }
+        .overlay(alignment: .topTrailing) {
+            if let quality = snapshot.quality {
+                qualityCapsule(quality)
+                    .padding(contentPadding)
+            }
+        }
+    }
+
+
+    /// Extra large (iPad): medium's horizontal layout scaled up —
+    /// big cover left, title/artist/lyric/controls in the right column,
+    /// quality capsule top-right, same blurred artwork background.
+    private func extraLarge(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        GeometryReader { geo in
+            HStack(spacing: 24) {
+                artworkCard(size: min(geo.size.height - contentPadding * 2,
+                                      geo.size.width * 0.42))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(snapshot.title)
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                        .padding(.trailing, snapshot.quality == nil ? 0 : 72)
+                    Text(snapshot.artist)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
+                    if let lyricLine = entry.lyricLine {
+                        Text(lyricLine)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                            .padding(.top, 8)
+                            .contentTransition(.opacity)
+                    } else if !snapshot.album.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "opticaldisc")
+                                .font(.system(size: 12))
+                            Text(snapshot.album)
+                                .font(.system(size: 13))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.white.opacity(0.62))
+                        .padding(.top, 6)
+                    }
+                    controls(snapshot, buttonSize: 34)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(contentPadding)
+        }
+        .overlay(alignment: .topTrailing) {
+            if let quality = snapshot.quality {
+                qualityCapsule(quality)
+                    .padding(contentPadding)
+            }
+        }
     }
 
     /// Served-quality capsule in the medium widget's top-right corner,
@@ -438,6 +559,52 @@ private struct NowPlayingWidgetView: View {
             }
             Spacer(minLength: 0)
         }
+        .padding(contentPadding)
+    }
+
+
+    private var idleLarge: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            noteBadge(size: 96)
+            Text("Coda+")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.top, 16)
+            Text("暂无播放")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.top, 4)
+            Text("点开选一首歌开始听")
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.62))
+                .padding(.top, 2)
+            diagnosticText
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(contentPadding)
+    }
+
+
+    private var idleExtraLarge: some View {
+        HStack(spacing: 24) {
+            noteBadge(size: 96)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Coda+")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("暂无播放")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text("点开选一首歌开始听")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.62))
+                diagnosticText
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(contentPadding)
     }
 
