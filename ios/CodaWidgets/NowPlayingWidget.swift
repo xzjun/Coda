@@ -183,7 +183,7 @@ private struct NowPlayingWidgetView: View {
             ZStack {
                 if let artwork {
                     artworkView(artwork)
-                        .frame(width: geo.size.width * 1.4, height: geo.size.height * 1.4)
+                        .frame(width: geo.size.width * (family == .systemMedium ? 1.4 : 1), height: geo.size.height * (family == .systemMedium ? 1.4 : 1))
                         .blur(radius: family == .systemMedium ? 40 : 0)
                         .clipped()
                     if family == .systemMedium {
