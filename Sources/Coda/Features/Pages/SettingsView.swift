@@ -335,15 +335,6 @@ struct SettingsDrawerView: View {
                         Text("设置")
                             .font(.system(size: 20, weight: .bold))
                         Spacer()
-                        Button { onClose() } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 24))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("关闭")
                     }
                     .padding(.leading, 16)
                     .padding(.trailing, 8)
