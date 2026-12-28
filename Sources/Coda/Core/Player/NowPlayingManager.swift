@@ -39,6 +39,10 @@ final class NowPlayingManager {
     /// + artwork names), so history/artwork updates only reload the
     /// timeline when the list actually changes.
     private var widgetRecentSignature: String?
+    /// Upcoming-queue rows last written into the widget snapshot, so
+    /// queue edits (play-next insert, shuffle toggle, reorder) only
+    /// reload the timeline when the extra-large list actually changes.
+    private var widgetUpcomingSignature: String?
     /// Recent covers already written to the App Group container, by
     /// track id; in-flight fetches are tracked so a snapshot rewrite
     /// doesn't start duplicates.
@@ -195,6 +199,24 @@ final class NowPlayingManager {
             await LocalPlaybackHistory.shared.load()
             refreshWidgetSnapshotForRecentChange()
         }
+
+        // The extra-large widget's right column is the upcoming queue.
+        // It changes without a track change (play-next insert, shuffle
+        // toggle, queue edit), so watch the queue inputs. @Published
+        // fires before the value lands, hence the hop to the main
+        // queue: by delivery time `upcomingTracks` reads the new queue.
+        Publishers.MergeMany([
+            player.$queue.map { _ in }.eraseToAnyPublisher(),
+            player.$shuffledQueue.map { _ in }.eraseToAnyPublisher(),
+            player.$playNextList.map { _ in }.eraseToAnyPublisher(),
+            player.$currentIndex.map { _ in }.eraseToAnyPublisher(),
+            player.$shuffleEnabled.map { _ in }.eraseToAnyPublisher(),
+            player.$fmUpcoming.map { _ in }.eraseToAnyPublisher(),
+            player.$isFMMode.map { _ in }.eraseToAnyPublisher(),
+        ])
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in self?.refreshWidgetSnapshotForUpcomingChange() }
+        .store(in: &playbackStateCancellables)
         #endif
     }
 
@@ -310,6 +332,7 @@ final class NowPlayingManager {
         widgetLyricSignature = nil
         widgetQualitySignature = nil
         widgetRecentSignature = nil
+        widgetUpcomingSignature = nil
         if let url = NowPlayingActivityShared.widgetSnapshotURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -412,17 +435,38 @@ final class NowPlayingManager {
                 artworkFileName: widgetRecentArtworkFileName(for: track.id))
         }
         widgetRecentSignature = Self.recentSignature(recent)
+        // Upcoming queue for the extra-large widget's right column:
+        // next song first. `upcomingTracks` already puts play-next
+        // inserts ahead of the active (possibly shuffled) queue;
+        // personal FM roams its own list instead. Only when this
+        // snapshot describes the current track, like the lyrics.
+        let upcomingTracks: [Track] = {
+            guard let player, player.currentTrack?.name == title else { return [] }
+            let queue = player.isFMMode ? player.fmUpcoming : player.upcomingTracks
+            return Array(queue.prefix(5))
+        }()
+        let upcoming = upcomingTracks.map { track in
+            NowPlayingActivityShared.WidgetSnapshot.RecentItem(
+                trackID: track.id, title: track.name,
+                artist: track.artistNames,
+                artworkFileName: widgetRecentArtworkFileName(for: track.id))
+        }
+        widgetUpcomingSignature = Self.recentSignature(upcoming)
         let snapshot = NowPlayingActivityShared.WidgetSnapshot(
             title: title, artist: artist, album: album, isPlaying: isPlaying,
             artworkFileName: widgetArtworkFileName, updatedAt: updatedAt,
             elapsed: elapsed, duration: duration > 0 ? duration : nil,
             lyricLines: lyricLines, quality: quality,
             appGroup: NowPlayingActivityShared.resolvedAppGroupIdentifier,
-            recent: recent.isEmpty ? nil : recent)
+            recent: recent.isEmpty ? nil : recent,
+            upcoming: upcoming.isEmpty ? nil : upcoming)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
-        fetchWidgetRecentArtwork(for: recentTracks)
+        // Row covers for both lists; a song can be in each, fetch once.
+        var seen = Set<Int>()
+        fetchWidgetRecentArtwork(for: (recentTracks + upcomingTracks)
+            .filter { seen.insert($0.id).inserted })
     }
 
     private static func recentSignature(
@@ -465,6 +509,23 @@ final class NowPlayingManager {
                             duration: player.duration, updatedAt: Date())
     }
 
+    /// Rewrites the widget snapshot when the upcoming queue changes
+    /// (play-next insert, shuffle toggle, queue edit, a cover landing).
+    private func refreshWidgetSnapshotForUpcomingChange() {
+        guard let player, let track = player.currentTrack else { return }
+        let queue = player.isFMMode ? player.fmUpcoming : player.upcomingTracks
+        let upcoming = queue.prefix(5).map { song in
+            NowPlayingActivityShared.WidgetSnapshot.RecentItem(
+                trackID: song.id, title: song.name,
+                artist: song.artistNames,
+                artworkFileName: widgetRecentArtworkFileName(for: song.id))
+        }
+        guard Self.recentSignature(upcoming) != widgetUpcomingSignature else { return }
+        writeWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
+                            isPlaying: player.isPlaying, elapsed: player.livePlaybackTime,
+                            duration: player.duration, updatedAt: Date())
+    }
+
     /// Recent-row covers travel as small JPEGs in the App Group
     /// container, like the now-playing artwork; the widget cannot
     /// fetch remote images. When a cover lands the snapshot is
@@ -502,7 +563,10 @@ final class NowPlayingManager {
             for track in missing {
                 self.widgetRecentArtworkInFlight.remove(track.id)
             }
-            if landed { self.refreshWidgetSnapshotForRecentChange() }
+            if landed {
+                self.refreshWidgetSnapshotForRecentChange()
+                self.refreshWidgetSnapshotForUpcomingChange()
+            }
         }
     }
 

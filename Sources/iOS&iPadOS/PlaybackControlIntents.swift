@@ -79,3 +79,39 @@ struct PlayRecentTrackIntent: AudioPlaybackIntent {
         return .result()
     }
 }
+
+/// Row tap in the extra-large widget's 即将播放 list: jump the queue
+/// to that row. Index + trackID identify the occurrence, so a repeated
+/// song selects the row that was tapped.
+@available(iOS 17.0, *)
+struct PlayUpcomingTrackIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "播放即将播放"
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "队列位置")
+    var index: Int
+
+    @Parameter(title: "歌曲 ID")
+    var trackID: Int
+
+    init() {
+        index = 0
+        trackID = 0
+    }
+
+    init(index: Int, trackID: Int) {
+        self.index = index
+        self.trackID = trackID
+    }
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("播放队列第 \(\.$index) 首 \(\.$trackID)")
+    }
+
+    func perform() async throws -> some IntentResult {
+        #if !CODA_WIDGET
+        await PlaybackControl.playUpcoming(index: index, trackID: trackID)
+        #endif
+        return .result()
+    }
+}

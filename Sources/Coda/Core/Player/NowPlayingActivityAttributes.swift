@@ -152,8 +152,13 @@ enum NowPlayingActivityShared {
         /// Apple Music-style list (newest first, current track excluded,
         /// at most five). Optional so older snapshots still decode.
         var recent: [RecentItem]?
+        /// Upcoming queue for the extra-large widget's right column
+        /// (next song first, play-next inserts ahead of the queue,
+        /// shuffled order when shuffle is on, at most five).
+        /// Optional so older snapshots still decode.
+        var upcoming: [RecentItem]?
 
-        /// One row of the recent list. The cover travels as a small JPEG
+        /// One row of the recent / upcoming list. The cover travels as a small JPEG
         /// in the App Group container, like the now-playing artwork;
         /// `trackID` is what the row's play intent hands back to the app.
         struct RecentItem: Codable {

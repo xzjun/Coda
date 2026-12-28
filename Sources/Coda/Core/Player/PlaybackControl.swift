@@ -32,5 +32,14 @@ public enum PlaybackControl {
         PlayerService.shared.play(tracks: tracks, source: .none,
                                   startAt: track, context: .recents)
     }
+
+    /// Jumps to a song in the extra-large widget's 即将播放 list.
+    /// Index + trackID together identify the row occurrence (the queue
+    /// can repeat a song); a stale row whose song moved on is ignored
+    /// by `jumpToUpcoming` instead of playing the wrong song.
+    @MainActor
+    public static func playUpcoming(index: Int, trackID: Int) {
+        PlayerService.shared.jumpToUpcoming(at: index, matching: trackID)
+    }
 }
 #endif

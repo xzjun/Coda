@@ -155,8 +155,8 @@ private struct NowPlayingWidgetView: View {
     /// re-decoded the JPEG on every access (background, card, every
     /// render pass), spiking the extension's small memory budget.
     private let artwork: UIImage?
-    /// Recent-list row covers by trackID, loaded once in init for the
-    /// same reason as `artwork`.
+    /// List-row covers by trackID (recent + upcoming), loaded once in
+    /// init for the same reason as `artwork`.
     private let recentArtwork: [Int: UIImage]
 
     init(entry: NowPlayingWidget.Entry) {
@@ -170,7 +170,8 @@ private struct NowPlayingWidgetView: View {
         }
         var covers: [Int: UIImage] = [:]
         if let container {
-            for item in entry.snapshot?.recent ?? [] {
+            for item in (entry.snapshot?.recent ?? [])
+                + (entry.snapshot?.upcoming ?? []) {
                 guard covers[item.trackID] == nil,
                       let fileName = item.artworkFileName,
                       let image = UIImage(contentsOfFile:
@@ -197,7 +198,7 @@ private struct NowPlayingWidgetView: View {
                 case .systemLarge:
                     large(snapshot, itemCount: 3, columns: 1, compact: false)
                 case .systemExtraLarge:
-                    large(snapshot, itemCount: 6, columns: 2, compact: true)
+                    extraLarge(snapshot)
                 default:
                     small(snapshot)
                 }
@@ -359,10 +360,7 @@ private struct NowPlayingWidgetView: View {
     }
 
     /// Large = the medium layout with a 最近播放 list (3 rows)
-    /// underneath; extra-large (iPad landscape, same height but
-    /// much wider) the same with the list in two columns of 3, so
-    /// its header cover and rows run a little smaller to fit.
-    /// Rows play that song.
+    /// underneath. Rows play that song.
     private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
                        itemCount: Int, columns: Int, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -379,6 +377,56 @@ private struct NowPlayingWidgetView: View {
         }
         .padding(contentPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Extra-large (iPad landscape, same height as large but much
+    /// wider) splits left/right: the medium playing card on the
+    /// left half, the upcoming queue （即将播放， next song first)
+    /// on the right. Rows jump the queue to that song.
+    private func extraLarge(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        HStack(alignment: .center, spacing: 20) {
+            mediumHeader(snapshot, coverSize: 128, buttonSize: 28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Rectangle()
+                .fill(.white.opacity(0.18))
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("即将播放")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.bottom, 4)
+                upcomingList(snapshot)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(contentPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func upcomingList(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        // The queue can repeat a song, so rows are identified by
+        // position, not trackID — and the tap intent carries both,
+        // so the occurrence tapped is the one that plays.
+        let rows = Array((snapshot.upcoming ?? []).prefix(5))
+        if rows.isEmpty {
+            Text("暂无即将播放")
+                .font(.system(size: 13))
+                .foregroundStyle(.white.opacity(0.6))
+                .padding(.top, 6)
+        } else {
+            VStack(spacing: 2) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, item in
+                    Button(intent: PlayUpcomingTrackIntent(index: index,
+                                                           trackID: item.trackID)) {
+                        rowLabel(item, compact: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -430,12 +478,20 @@ private struct NowPlayingWidgetView: View {
 
     private func recentRow(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
                            compact: Bool) -> some View {
-        // Extra-large rows run a little smaller: three rows of them
-        // plus the medium-style header must fit the same height
-        // as large.
+        Button(intent: PlayRecentTrackIntent(trackID: item.trackID)) {
+            rowLabel(item, compact: compact)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// One list row （最近播放 / 即将播放 share it): cover, title/artist,
+    /// play circle, whole row tappable via the caller's intent button.
+    /// Compact rows run a little smaller to fit five in the
+    /// extra-large column.
+    private func rowLabel(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
+                          compact: Bool) -> some View {
         let cover: CGFloat = compact ? 40 : 44
-        return Button(intent: PlayRecentTrackIntent(trackID: item.trackID)) {
-            HStack(spacing: 12) {
+        return HStack(spacing: 12) {
                 Group {
                     if let image = recentArtwork[item.trackID] {
                         artworkView(image)
@@ -469,12 +525,10 @@ private struct NowPlayingWidgetView: View {
                     .font(.system(size: compact ? 22 : 26))
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 3)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
     }
 
     /// Served-quality capsule in the medium widget's top-right corner,
