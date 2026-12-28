@@ -1499,10 +1499,7 @@ struct ScopeGlassCapsule: View {
             // The selection pill itself is the liquid glass: it refracts and
             // magnifies what is under it while it follows the finger.
             Group {
-                if dragging {
-                    Color.clear
-                        .modifier(ClearGlassLens())
-                } else {
+                if !dragging {
                     Capsule().fill(Color.primary.opacity(0.16))
                 }
             }
@@ -1523,6 +1520,14 @@ struct ScopeGlassCapsule: View {
                         .contentShape(Rectangle())
                         .onTapGesture { onSelect(item.tab) }
                 }
+            }
+            if dragging {
+                Color.clear
+                    .modifier(ClearGlassLens())
+                    .frame(width: segmentWidth + 8, height: height + 6)
+                    .shadow(color: .black.opacity(0.22), radius: 14, y: 3)
+                    .offset(x: pillX - 1)
+                    .allowsHitTesting(false)
             }
         }
         .frame(width: totalWidth, height: height)
@@ -1679,7 +1684,7 @@ extension View {
 struct ClearGlassLens: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            content.glassEffect(.regular.tint(.white.opacity(0.12)).interactive(), in: Capsule())
+            content.glassEffect(.clear.interactive(), in: Capsule())
         } else {
             content.background(.ultraThinMaterial, in: Capsule())
         }
