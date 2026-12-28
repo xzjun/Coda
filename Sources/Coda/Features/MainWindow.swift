@@ -1456,6 +1456,7 @@ struct ScopeGlassCapsule: View {
         let baseX = CGFloat(dragStartIndex ?? selectedIndex) * segmentWidth
         let pillX = min(max(baseX + (dragOffset ?? 0), 0), totalWidth - segmentWidth)
         let dragging = dragOffset != nil
+        CompatGlassGroup {
         ZStack(alignment: .leading) {
             HStack(spacing: 0) {
                 ForEach(items, id: \.tab) { item in
@@ -1487,6 +1488,7 @@ struct ScopeGlassCapsule: View {
             .allowsHitTesting(false)
         }
         .frame(width: totalWidth, height: height)
+        }
         .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 2)
