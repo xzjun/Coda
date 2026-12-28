@@ -259,14 +259,8 @@ private struct NowPlayingWidgetView: View {
                         Text(lyricLine)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
-                            .lineLimit(2)
+                            .lineLimit(1)
                             .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                        if let nextLyricLine = entry.nextLyricLine {
-                            Text(nextLyricLine)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .lineLimit(1)
-                        }
                     }
                     .padding(.top, 4)
                     .contentTransition(.opacity)
