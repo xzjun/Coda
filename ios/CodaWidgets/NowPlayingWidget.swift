@@ -12,27 +12,8 @@ struct NowPlayingWidget: Widget {
         }
         .configurationDisplayName("正在播放")
         .description("显示当前歌曲封面、歌名、歌手和歌词")
-        .supportedFamilies(Self.families)
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
-    }
-
-    /// `.systemExtraLargePortrait` (the tall iPhone size) only exists in
-    /// the iOS 27 SDK, which ships with Xcode 27 / Swift 6.4. On older
-    /// toolchains (Xcode 26.5 = Swift 6.3, iOS 26.5 SDK) the case does
-    /// not exist at all, so `#available` alone would not compile — gate
-    /// on the compiler first, then on the OS at runtime. Built with
-    /// Xcode 26.5 the widget simply never offers the portrait size;
-    /// building with Xcode 27 enables it on iOS 27+.
-    private static var families: [WidgetFamily] {
-        var families: [WidgetFamily] = [
-            .systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
-        ]
-        #if compiler(>=6.4)
-        if #available(iOS 27.0, *) {
-            families.append(.systemExtraLargePortrait)
-        }
-        #endif
-        return families
     }
 
     struct Entry: TimelineEntry {
@@ -179,36 +160,19 @@ private struct NowPlayingWidgetView: View {
         return UIImage(contentsOfFile: container.appendingPathComponent(fileName).path)
     }
 
-    /// True only for the iOS 27 tall iPhone family; always false when
-    /// built with an older SDK (see `NowPlayingWidget.families`).
-    private var isExtraLargePortrait: Bool {
-        #if compiler(>=6.4)
-        if #available(iOS 27.0, *) {
-            return family == .systemExtraLargePortrait
-        }
-        #endif
-        return false
-    }
-
     var body: some View {
         Group {
             if let snapshot {
-                if isExtraLargePortrait {
-                    extraLargePortrait(snapshot)
-                } else {
-                    switch family {
-                    case .systemExtraLarge:
-                        extraLarge(snapshot)
-                    case .systemLarge:
-                        large(snapshot)
-                    case .systemMedium:
-                        medium(snapshot)
-                    default:
-                        small(snapshot)
-                    }
+                switch family {
+                case .systemExtraLarge:
+                    extraLarge(snapshot)
+                case .systemLarge:
+                    large(snapshot)
+                case .systemMedium:
+                    medium(snapshot)
+                default:
+                    small(snapshot)
                 }
-            } else if isExtraLargePortrait {
-                idleLarge
             } else {
                 switch family {
                 case .systemExtraLarge:
@@ -248,8 +212,7 @@ private struct NowPlayingWidgetView: View {
                         // fringe never shows as a dark rim.
                         .scaleEffect(family == .systemSmall ? 1.15 : 1.3)
                         .clipped()
-                    if family == .systemLarge || family == .systemExtraLarge
-                        || isExtraLargePortrait {
+                    if family == .systemLarge || family == .systemExtraLarge {
                         // The recent list needs a calmer backdrop than
                         // the medium info column.
                         LinearGradient(
@@ -366,7 +329,6 @@ private struct NowPlayingWidgetView: View {
         .padding(contentPadding)
     }
 
-
     /// Large / extra large, Apple Music style: now-playing header
     /// (cover + 播放中 + title/artist + one lyric line + the three
     /// transport keys), then the recent list — 3 rows on large,
@@ -381,15 +343,6 @@ private struct NowPlayingWidgetView: View {
         // plus the header (with lyric + keys) need compact metrics.
         recentList(snapshot, rows: 5, headerCover: 84, rowCover: 32,
                    titleSize: 19, keySize: 24, rowTitleSize: 14, rowSpacing: 5)
-    }
-
-    private func extraLargePortrait(
-        _ snapshot: NowPlayingActivityShared.WidgetSnapshot
-    ) -> some View {
-        // Tall iPhone size (iOS 27): same layout as large, but the
-        // extra height fits five recent rows at full large metrics.
-        recentList(snapshot, rows: 5, headerCover: 104, rowCover: 52,
-                   titleSize: 21, keySize: 30, rowTitleSize: 16, rowSpacing: 10)
     }
 
     private func recentList(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
@@ -668,7 +621,6 @@ private struct NowPlayingWidgetView: View {
         .padding(contentPadding)
     }
 
-
     private var idleLarge: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -691,7 +643,6 @@ private struct NowPlayingWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(contentPadding)
     }
-
 
     private var idleExtraLarge: some View {
         HStack(spacing: 24) {
