@@ -857,23 +857,7 @@ struct WideTopIntegratedBar: View {
             if canGoBack {
                 iconButton("chevron.backward", label: "返回", id: "wideTopBackButton", action: onBack)
             }
-            ForEach(IOSTab.barItems.filter { $0.tab != .find }, id: \.tab) { item in
-                Button { onSelectTab(item.tab) } label: {
-                    Text(item.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background {
-                            if item.tab == selectedTab {
-                                Capsule().fill(Color.primary.opacity(0.14))
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(item.tab == selectedTab ? .isSelected : [])
-            }
+            ScopeGlassCapsule(selectedTab: selectedTab, onSelect: onSelectTab)
             iconButton("magnifyingglass", label: "搜索", id: "wideTopSearchButton", action: onSearch)
             if canToggleCoverFlow {
                 iconButton(isCoverFlowEnabled ? standardStyleIcon : "rectangle.stack",

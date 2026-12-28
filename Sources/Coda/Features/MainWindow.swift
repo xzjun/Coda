@@ -1440,7 +1440,7 @@ struct SidebarDestinationView: View {
 
 /// Apple Music style scope capsule: Liquid Glass surface with a sliding
 /// selection pill you can drag across segments.
-private struct ScopeGlassCapsule: View {
+struct ScopeGlassCapsule: View {
     let selectedTab: IOSTab
     let onSelect: (IOSTab) -> Void
     @State private var dragOffset: CGFloat?
@@ -1636,7 +1636,7 @@ extension View {
 
 /// Clear liquid-glass lens (Apple's dragging tab pill), not regular glass:
 /// regular glass on a light bar renders as an opaque white disc.
-private struct ClearGlassLens: ViewModifier {
+struct ClearGlassLens: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
