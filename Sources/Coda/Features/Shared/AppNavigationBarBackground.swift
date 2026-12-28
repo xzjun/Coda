@@ -152,7 +152,7 @@ private struct AppRootNavigationTitle: ViewModifier {
     @Environment(\.phoneLandscapeChrome) private var phoneLandscapeChrome
     @Environment(\.appMainTitleHidden) private var mainTitleHidden
     @Environment(\.sidebarExpanded) private var sidebarExpanded
-    private var drawsTitle: Bool { tabRoot && phoneLayout.isEnabled && !phoneLandscapeChrome }
+    private var drawsTitle: Bool { tabRoot && phoneLayout.isEnabled && !phoneLandscapeChrome && UIDevice.current.userInterfaceIdiom != .pad }
     #endif
     #if os(macOS)
     @ObservedObject private var player = PlayerChromeState.shared
