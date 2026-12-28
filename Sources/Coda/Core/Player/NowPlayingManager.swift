@@ -2,7 +2,6 @@ import Combine
 import Foundation
 import MediaPlayer
 #if os(iOS)
-import ActivityKit
 import UIKit
 import WidgetKit
 #endif
@@ -17,10 +16,9 @@ final class NowPlayingManager {
     private var playbackStateCancellables: Set<AnyCancellable> = []
     private var info: [String: Any] = [:]
     #if os(iOS)
-    /// Last state pushed to the Live Activity, to avoid burning the update
-    /// budget on the per-second elapsed ticks. A plain mirror struct: the
-    /// ActivityKit types are iOS 16.1+ and cannot be stored properties here.
-    private struct LiveActivityPush {
+    /// Last state written to the widget snapshot, to avoid rewriting it
+    /// (and reloading widget timelines) on the per-second elapsed ticks.
+    private struct WidgetPush {
         var title: String
         var artist: String
         var isPlaying: Bool
@@ -28,9 +26,8 @@ final class NowPlayingManager {
         var artworkFileName: String?
         var updatedAt: Date
     }
-    private var liveActivityState: LiveActivityPush?
-    private var liveActivityTask: Task<Void, Never>?
-    private var liveActivityArtworkFileName: String?
+    private var widgetPushState: WidgetPush?
+    private var widgetArtworkFileName: String?
     /// Signature of the lyric lines last written into the widget snapshot,
     /// so interim/final lyric loads with identical lines don't each burn a
     /// timeline reload.
@@ -206,8 +203,8 @@ final class NowPlayingManager {
         MPNowPlayingInfoCenter.default().playbackState = .playing
         refreshLikeState()
         #if os(iOS)
-        liveActivityArtworkFileName = nil
-        pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
+        widgetArtworkFileName = nil
+        pushWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
                          isPlaying: true, elapsed: 0, duration: duration, force: true)
         #endif
 
@@ -222,7 +219,7 @@ final class NowPlayingManager {
                 self.info[MPMediaItemPropertyArtwork] = artwork
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
                 #if os(iOS)
-                self.writeLiveActivityArtwork(image, track: track, duration: duration)
+                self.writeWidgetArtwork(image, track: track, duration: duration)
                 #endif
             }
             if let image = await ImageCache.shared.image(for: url, onCachedImage: apply) {
@@ -239,7 +236,7 @@ final class NowPlayingManager {
         #if os(iOS)
         if let track = player?.currentTrack {
             let duration = (info[MPMediaItemPropertyPlaybackDuration] as? TimeInterval) ?? track.duration
-            pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
+            pushWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
                              isPlaying: rate > 0, elapsed: elapsed, duration: duration, force: false)
         }
         #endif
@@ -253,20 +250,20 @@ final class NowPlayingManager {
         MPNowPlayingInfoCenter.default().playbackState = .stopped
         MPRemoteCommandCenter.shared().likeCommand.isActive = false
         #if os(iOS)
-        endLiveActivity()
+        clearWidgetSnapshot()
         #endif
     }
 
     #if os(iOS)
-    // MARK: - Live Activity (Dynamic Island / lock screen)
+    // MARK: - Home-screen widget snapshot
 
-    private func pushLiveActivity(title: String, artist: String, album: String,
+    private func pushWidgetSnapshot(title: String, artist: String, album: String,
                                   isPlaying: Bool, elapsed: Double, duration: Double, force: Bool) {
         let now = Date()
         // A seek re-anchors the widget's lyric timeline, so it counts as a
         // real change even though title/play-state are unchanged.
         let seeked: Bool = {
-            guard let last = liveActivityState, last.title == title, last.artist == artist,
+            guard let last = widgetPushState, last.title == title, last.artist == artist,
                   last.isPlaying == isPlaying else { return false }
             let predicted = last.isPlaying
                 ? last.elapsed + now.timeIntervalSince(last.updatedAt)
@@ -274,72 +271,27 @@ final class NowPlayingManager {
             return abs(elapsed - predicted) >= 2
         }()
         // Widget snapshot only on real changes, not per-second ticks.
-        if force || seeked || liveActivityState?.title != title || liveActivityState?.artist != artist
-            || liveActivityState?.isPlaying != isPlaying
-            || liveActivityState?.artworkFileName != liveActivityArtworkFileName {
+        if force || seeked || widgetPushState?.title != title || widgetPushState?.artist != artist
+            || widgetPushState?.isPlaying != isPlaying
+            || widgetPushState?.artworkFileName != widgetArtworkFileName {
             writeWidgetSnapshot(title: title, artist: artist, album: album,
                                 isPlaying: isPlaying, elapsed: elapsed, duration: duration,
                                 updatedAt: now)
         }
-        guard #available(iOS 16.2, *) else { return }
-        if !force, let last = liveActivityState,
-           last.title == title, last.artist == artist, last.isPlaying == isPlaying,
-           last.artworkFileName == liveActivityArtworkFileName {
-            // Skip routine ticks; only a seek (position far from where the
-            // last push predicts) is worth an update.
-            let predicted = last.isPlaying
-                ? last.elapsed + now.timeIntervalSince(last.updatedAt)
-                : last.elapsed
-            if abs(elapsed - predicted) < 2,
-               now.timeIntervalSince(last.updatedAt) < 20 { return }
-            // else fall through: periodic re-push heals a lost/throttled
-            // update that would otherwise leave the activity stale forever
-            // (lock screen showed previous track vs system Now Playing).
-        }
-        let state = NowPlayingActivityAttributes.ContentState(
-            title: title, artist: artist, album: album, isPlaying: isPlaying,
-            elapsed: elapsed, duration: duration,
-            artworkFileName: liveActivityArtworkFileName, updatedAt: now)
-        liveActivityState = LiveActivityPush(
+        widgetPushState = WidgetPush(
             title: title, artist: artist, isPlaying: isPlaying, elapsed: elapsed,
-            artworkFileName: liveActivityArtworkFileName, updatedAt: now)
-        let previous = liveActivityTask
-        liveActivityTask = Task {
-            await previous?.value
-            let activities = Activity<NowPlayingActivityAttributes>.activities
-            if let activity = activities.first {
-                for stale in activities.dropFirst() {
-                    await stale.end(nil, dismissalPolicy: .immediate)
-                }
-                await activity.update(ActivityContent(state: state, staleDate: nil))
-            } else if ActivityAuthorizationInfo().areActivitiesEnabled {
-                // Requests only succeed from the foreground; a track change
-                // in the background updates the existing activity instead.
-                _ = try? Activity.request(
-                    attributes: NowPlayingActivityAttributes(),
-                    content: ActivityContent(state: state, staleDate: nil),
-                    pushType: nil)
-            }
-        }
+            artworkFileName: widgetArtworkFileName, updatedAt: now)
     }
 
-    private func endLiveActivity() {
-        liveActivityState = nil
-        liveActivityArtworkFileName = nil
+    private func clearWidgetSnapshot() {
+        widgetPushState = nil
+        widgetArtworkFileName = nil
         widgetLyricSignature = nil
         widgetQualitySignature = nil
         if let url = NowPlayingActivityShared.widgetSnapshotURL {
             try? FileManager.default.removeItem(at: url)
         }
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
-        guard #available(iOS 16.2, *) else { return }
-        let previous = liveActivityTask
-        liveActivityTask = Task {
-            await previous?.value
-            for activity in Activity<NowPlayingActivityAttributes>.activities {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
-        }
     }
 
     /// Rewrites the widget snapshot from the player's current state; used
@@ -425,7 +377,7 @@ final class NowPlayingManager {
         widgetQualitySignature = quality.map { "\(title)|\($0)" }
         let snapshot = NowPlayingActivityShared.WidgetSnapshot(
             title: title, artist: artist, album: album, isPlaying: isPlaying,
-            artworkFileName: liveActivityArtworkFileName, updatedAt: updatedAt,
+            artworkFileName: widgetArtworkFileName, updatedAt: updatedAt,
             elapsed: elapsed, duration: duration > 0 ? duration : nil,
             lyricLines: lyricLines, quality: quality)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
@@ -433,9 +385,9 @@ final class NowPlayingManager {
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
     }
 
-    /// The widget cannot fetch remote images and the state payload is capped
-    /// at 4 KB, so the cover travels as a small JPEG in the App Group.
-    private func writeLiveActivityArtwork(_ image: PlatformImage, track: Track, duration: TimeInterval) {
+    /// The widget cannot fetch remote images, so the cover travels as a
+    /// small JPEG in the App Group container.
+    private func writeWidgetArtwork(_ image: PlatformImage, track: Track, duration: TimeInterval) {
         guard let container = NowPlayingActivityShared.containerURL else { return }
         let name = "nowplaying-artwork-\(track.id).jpg"
         let target = CGSize(width: 200, height: 200)
@@ -449,12 +401,12 @@ final class NowPlayingManager {
         } catch {
             return
         }
-        liveActivityArtworkFileName = name
+        widgetArtworkFileName = name
         // Only refresh if this track is still the one playing.
-        guard player?.currentTrack?.id == track.id, let last = liveActivityState else { return }
+        guard player?.currentTrack?.id == track.id, let last = widgetPushState else { return }
         // Live position, not the last push's: this snapshot re-anchors the
         // widget lyric timeline.
-        pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
+        pushWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
                          isPlaying: last.isPlaying, elapsed: player?.livePlaybackTime ?? last.elapsed,
                          duration: duration, force: true)
     }

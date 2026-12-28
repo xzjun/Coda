@@ -56,11 +56,10 @@ targets:
     platform: iOS
     sources:
       - path: CodaWidgets/CodaWidgetsBundle.swift
-      - path: CodaWidgets/NowPlayingLiveActivity.swift
       - path: CodaWidgets/NowPlayingWidget.swift
       - path: ../Sources/iOS&iPadOS/PlaybackControlIntents.swift
-      # Shared ActivityAttributes, compiled into both the app (via CodaCore)
-      # and this extension; ActivityKit matches the copies by type name.
+      # Shared widget-snapshot types, compiled into both the app (via
+      # CodaCore) and this extension.
       - path: ../Sources/Coda/Core/Player/NowPlayingActivityAttributes.swift
     configFiles:
       Debug: "../Sources/iOS&iPadOS/Config/Debug.xcconfig"
@@ -73,8 +72,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Coda+
         CODE_SIGN_ENTITLEMENTS: CodaWidgets/CodaWidgets.entitlements
-        # Live Activities need iOS 16.1 (16.2 for ActivityContent APIs); the app itself stays at 16.0 and
-        # simply does not load the extension there.
+        # Interactive widget buttons need iOS 17; the app itself stays at
+        # 16.0 and simply does not load the extension there.
         IPHONEOS_DEPLOYMENT_TARGET: "16.2"
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES

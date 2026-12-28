@@ -6,8 +6,6 @@
     <string>$(CODA_APP_NAME)</string>
     <key>CFBundleName</key>
     <string>$(CODA_APP_NAME)</string>
-    <key>NSSupportsLiveActivities</key>
-    <true/>
     <!-- Home Screen quick actions (long-press the icon), Apple Music style.
          播放喜爱歌曲 and 搜索 never change, so they are static here and exist
          before the first launch. 播放最近音乐 is dynamic instead (installed

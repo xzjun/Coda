@@ -1,27 +1,10 @@
 #if os(iOS)
-import ActivityKit
 import Foundation
 
 /// Shared between the app (CodaCore) and the CodaWidgets extension, which
-/// compiles this same file. Keep the type name and ContentState shape stable:
-/// ActivityKit matches the two copies by name across processes.
-@available(iOS 16.1, *)
-struct NowPlayingActivityAttributes: ActivityAttributes {
-    struct ContentState: Codable, Hashable {
-        var title: String
-        var artist: String
-        var album: String
-        var isPlaying: Bool
-        /// Playback position at `updatedAt`, seconds.
-        var elapsed: Double
-        var duration: Double
-        /// Artwork file inside the App Group container (state payloads are
-        /// capped at 4 KB, so the image itself cannot travel in the state).
-        var artworkFileName: String?
-        var updatedAt: Date
-    }
-}
-
+/// compiles this same file: App Group container + home-screen widget
+/// snapshot. (Live Activity was removed; the system Now Playing surface
+/// covers the lock screen / Dynamic Island.)
 enum NowPlayingActivityShared {
     /// Must match the App Group in both entitlements files
     /// (`group.$(CODA_BUNDLE_IDENTIFIER)`). Derived from the running bundle
@@ -38,7 +21,7 @@ enum NowPlayingActivityShared {
     static var containerURL: URL? {
         // Entitlements pin group.com.xzjun.coda; resigning tools may change
         // the bundle id, which would make the derived group mismatch the
-        // entitlement and containerURL nil (widget idle, blue LA artwork).
+        // entitlement and containerURL nil (widget stuck on idle).
         // Try the entitled group first, then the derived one; app and
         // extension try the same list so they land in the same container.
         for id in ["group.com.xzjun.coda", appGroupIdentifier] {

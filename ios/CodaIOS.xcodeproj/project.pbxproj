@@ -18,7 +18,6 @@
 		F0DD9710241D4A0C3C2100D9 /* CodaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 132004D72BE5242D792F7076 /* CodaCore */; };
 		F8599876FBD0CC842D0B5E84 /* CarPlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3392DE1AE24C9863DD9E48 /* CarPlayTests.swift */; };
 		C0DA11010000000000000001 /* CodaWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DA11010000000000000007 /* CodaWidgetsBundle.swift */; };
-		C0DA11010000000000000002 /* NowPlayingLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DA11010000000000000008 /* NowPlayingLiveActivity.swift */; };
 		C0DA11010000000000000016 /* NowPlayingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DA11010000000000000017 /* NowPlayingWidget.swift */; };
 		C0DA11010000000000000003 /* NowPlayingActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DA1101000000000000000B /* NowPlayingActivityAttributes.swift */; };
 		C0DA11010000000000000004 /* CodaWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C0DA11010000000000000006 /* CodaWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -76,7 +75,6 @@
 		F5E2B88CF2AA16179D9F69E8 /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
 		C0DA11010000000000000006 /* CodaWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CodaWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0DA11010000000000000007 /* CodaWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodaWidgetsBundle.swift; sourceTree = "<group>"; };
-		C0DA11010000000000000008 /* NowPlayingLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingLiveActivity.swift; sourceTree = "<group>"; };
 		C0DA11010000000000000017 /* NowPlayingWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingWidget.swift; sourceTree = "<group>"; };
 		C0DA11010000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DA1101000000000000000A /* CodaWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CodaWidgets.entitlements; sourceTree = "<group>"; };
@@ -235,7 +233,6 @@
 			isa = PBXGroup;
 			children = (
 				C0DA11010000000000000007 /* CodaWidgetsBundle.swift */,
-				C0DA11010000000000000008 /* NowPlayingLiveActivity.swift */,
 				C0DA11010000000000000017 /* NowPlayingWidget.swift */,
 				C0DA1101000000000000000B /* NowPlayingActivityAttributes.swift */,
 				C0DA11010000000000000009 /* Info.plist */,
@@ -428,7 +425,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DA11010000000000000001 /* CodaWidgetsBundle.swift in Sources */,
-				C0DA11010000000000000002 /* NowPlayingLiveActivity.swift in Sources */,
 				C0DA11010000000000000016 /* NowPlayingWidget.swift in Sources */,
 				C0DA11010000000000000019 /* PlaybackControlIntents.swift in Sources */,
 				C0DA11010000000000000003 /* NowPlayingActivityAttributes.swift in Sources */,
