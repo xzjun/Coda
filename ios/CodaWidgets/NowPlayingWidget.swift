@@ -167,6 +167,7 @@ private struct NowPlayingWidgetView: View {
                     .padding(.top, 2)
                 }
                 controls(snapshot, buttonSize: 28)
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 8)
             }
             Spacer(minLength: 0)
