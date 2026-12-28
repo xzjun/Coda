@@ -118,6 +118,13 @@ struct CoverFlowView: View {
     @State private var followTask: Task<Void, Never>?
     /// The track last seen, so merely opening the row does not glide it.
     @State private var lastSeenTrackID: Int??
+    /// The playing song as a cover, shown in the center even when this row
+    /// does not contain it: whatever is singing is what the middle shows.
+    @State private var nowPlayingItem: CoverFlowItem?
+    /// True while the user is browsing by hand; the center is theirs until
+    /// they let go, then it returns to the playing song.
+    @State private var isBrowsing = false
+    @State private var returnTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -132,6 +139,18 @@ struct CoverFlowView: View {
                                onPlay: { index in if items.indices.contains(index) { onPlay(items[index]) } },
                                onTap: tap)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                if let nowPlayingItem, showsNowPlayingCenter {
+                    CoverFlowCover(item: nowPlayingItem, side: geometry.side, floor: floor)
+                        .equatable()
+                        .overlay(alignment: .topTrailing) {
+                            CoverFlowPlayButton(target: nowPlayingItem.target, side: geometry.side) {}
+                                .opacity(showsControls ? 1 : 0)
+                        }
+                        .offset(x: geometry.center.x - geometry.side / 2,
+                                y: geometry.center.y - geometry.side / 2)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                        .transition(.opacity)
+                }
                 caption
                     .frame(maxWidth: max(0, proxy.size.width - 160))
                     .padding(.top, geometry.center.y + geometry.side / 2 + 14)
@@ -151,6 +170,7 @@ struct CoverFlowView: View {
         .onAppear {
             isVisible = true
             place()
+            followPlayback(PlayerService.shared.currentTrack, force: true)
         }
         .onDisappear { isVisible = false }
         .onChange(of: isTouching) { touching in
@@ -166,7 +186,7 @@ struct CoverFlowView: View {
         .onReceive(PlayerService.shared.$currentTrack) { track in
             followPlayback(track)
         }
-        .onDisappear { followTask?.cancel() }
+        .onDisappear { followTask?.cancel(); returnTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityAdjustableAction { direction in
             move(to: motion.target.rounded() + (direction == .increment ? 1 : -1))
@@ -203,9 +223,22 @@ struct CoverFlowView: View {
 
     /// Follows the row frame by frame, coasting included, naming each cover as it passes
     /// the center rather than the one the coast will end on.
+    /// The playing song takes the center whenever it is not already a cover
+    /// in this row and the user is not browsing by hand.
+    private var showsNowPlayingCenter: Bool {
+        guard let nowPlayingItem, !isBrowsing, dragOrigin == nil else { return false }
+        return !items.contains { $0.target == nowPlayingItem.target }
+    }
+
     private var caption: some View {
-        CoverFlowLiveCaption(position: position, items: items)
-            .accessibilityElement(children: .combine)
+        Group {
+            if let nowPlayingItem, showsNowPlayingCenter {
+                CoverFlowCaption(title: nowPlayingItem.title, subtitle: nowPlayingItem.subtitle)
+            } else {
+                CoverFlowLiveCaption(position: position, items: items)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var lastIndex: CGFloat { CGFloat(max(0, items.count - 1)) }
@@ -224,6 +257,8 @@ struct CoverFlowView: View {
 
     private func tap(_ index: Int) {
         lastManualBrowse = Date()
+        isBrowsing = true
+        scheduleReturnToNowPlaying()
         guard items.indices.contains(index) else { return }
         if abs(motion.presented - CGFloat(index)) < 0.5 { onOpen(items[index]) } else { move(to: CGFloat(index)) }
     }
@@ -233,6 +268,8 @@ struct CoverFlowView: View {
             .updating($isTouching) { _, touching, _ in touching = true }
             .onChanged { value in
                 lastManualBrowse = Date()
+                isBrowsing = true
+                returnTask?.cancel()
                 let origin = dragOrigin ?? motion.presented
                 if dragOrigin == nil { motion.prepareFeedback() }
                 dragOrigin = origin
@@ -240,6 +277,7 @@ struct CoverFlowView: View {
             }
             .onEnded { value in
                 lastManualBrowse = Date()
+                scheduleReturnToNowPlaying()
                 dragOrigin = nil
                 // SwiftUI predicts a quarter second ahead of the release.
                 settle(velocity: -(value.predictedEndTranslation.width - value.translation.width) / geometry.dragStep / 0.25)
@@ -286,31 +324,50 @@ struct CoverFlowView: View {
         }
     }
 
-    /// The row follows playback: when the track changes and this row holds
-    /// that song, glide to its cover. A hand on the row, or browsing within
-    /// the last ten seconds, defers the glide instead of fighting the user;
-    /// it still lands once they have left the row alone, if that song is
-    /// still the one playing.
-    private func followPlayback(_ track: Track?) {
+    /// Whatever is singing is what the center shows. If this row holds the
+    /// song, glide to its cover; if not, `nowPlayingItem` overlays the center
+    /// (see `showsNowPlayingCenter`). A hand on the row defers it until the
+    /// user lets go.
+    private func followPlayback(_ track: Track?, force: Bool = false) {
         let previous = lastSeenTrackID
         lastSeenTrackID = track?.id
+        nowPlayingItem = track.map {
+            CoverFlowItem(id: "now-playing-\($0.id)", cover: $0.album.picUrl,
+                          title: $0.name, subtitle: $0.artistNames,
+                          providers: [], target: .track($0.id))
+        }
         followTask?.cancel()
-        guard previous != nil, previous! != track?.id, isPlaced, let track,
-              items.contains(where: { $0.target == .track(track.id) }) else { return }
+        guard force || (previous != nil && previous! != track?.id),
+              isPlaced, let track else { return }
+        if dragOrigin == nil, !isTouching { isBrowsing = false }
+        guard items.contains(where: { $0.target == .track(track.id) }) else { return }
         followTask = Task { @MainActor in
-            while !Task.isCancelled {
-                let quietFor = lastManualBrowse.map { Date().timeIntervalSince($0) } ?? .infinity
-                if dragOrigin == nil, !isTouching { break }
-                let wait = dragOrigin != nil || isTouching ? 0.5 : max(0.1, 10 - quietFor)
-                try? await Task.sleep(for: .seconds(wait))
+            while !Task.isCancelled, dragOrigin != nil || isTouching {
+                try? await Task.sleep(for: .seconds(0.5))
             }
             guard !Task.isCancelled, PlayerService.shared.currentTrack?.id == track.id else { return }
+            isBrowsing = false
             // Repeated songs: the copy nearest where the row rests.
             let matches = items.indices.filter { items[$0].target == .track(track.id) }
             guard let index = matches.min(by: {
                 abs(CGFloat($0) - motion.target) < abs(CGFloat($1) - motion.target)
             }), abs(motion.target - CGFloat(index)) > 0.5 else { return }
             move(to: CGFloat(index), manual: false)
+        }
+    }
+
+    /// After manual browsing, the center returns to the playing song: glide
+    /// to its cover if this row holds it, otherwise the overlay takes over.
+    private func scheduleReturnToNowPlaying() {
+        returnTask?.cancel()
+        returnTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled, dragOrigin == nil, !isTouching else { return }
+            isBrowsing = false
+            if let track = PlayerService.shared.currentTrack,
+               items.contains(where: { $0.target == .track(track.id) }) {
+                followPlayback(track, force: true)
+            }
         }
     }
 
