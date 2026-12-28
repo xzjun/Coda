@@ -48,3 +48,34 @@ struct NextTrackIntent: AudioPlaybackIntent {
         return .result()
     }
 }
+
+/// Row tap in the large / extra-large widget's 最近播放 list. Same
+/// dual-target arrangement as the playback keys above; `perform()` runs
+/// in the app and plays the local-history queue from the tapped song.
+@available(iOS 17.0, *)
+struct PlayRecentTrackIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "播放最近播放"
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "歌曲 ID")
+    var trackID: Int
+
+    init() {
+        trackID = 0
+    }
+
+    init(trackID: Int) {
+        self.trackID = trackID
+    }
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("播放歌曲 \(\.$trackID)")
+    }
+
+    func perform() async throws -> some IntentResult {
+        #if !CODA_WIDGET
+        await PlaybackControl.playRecent(trackID: trackID)
+        #endif
+        return .result()
+    }
+}
