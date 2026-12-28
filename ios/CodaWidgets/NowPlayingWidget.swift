@@ -11,13 +11,17 @@ struct NowPlayingWidget: Widget {
             NowPlayingWidgetView(entry: entry)
         }
         .configurationDisplayName("正在播放")
-        .description("显示当前歌曲封面、歌名和歌手")
+        .description("显示当前歌曲封面、歌名、歌手和歌词")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 
     struct Entry: TimelineEntry {
         let date: Date
         let snapshot: NowPlayingActivityShared.WidgetSnapshot?
+        /// Lyric line active at `date` (medium widget only displays it),
+        /// plus the following line shown dimmed underneath.
+        var lyricLine: String?
+        var nextLyricLine: String?
     }
 
     struct Provider: TimelineProvider {
@@ -26,15 +30,106 @@ struct NowPlayingWidget: Widget {
         }
 
         func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-            completion(Entry(date: Date(), snapshot: NowPlayingActivityShared.readWidgetSnapshot()))
+            let now = Date()
+            let snapshot = NowPlayingActivityShared.readWidgetSnapshot()
+            let lyric = Self.lyric(at: now, in: snapshot)
+            completion(Entry(date: now, snapshot: snapshot,
+                             lyricLine: lyric.current, nextLyricLine: lyric.next))
         }
 
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-            let entry = Entry(date: Date(), snapshot: NowPlayingActivityShared.readWidgetSnapshot())
-            // The app reloads timelines on track/play-state changes; the
-            // hourly refresh is only a safety net.
-            let next = Date().addingTimeInterval(3600)
-            completion(Timeline(entries: [entry], policy: .after(next)))
+            let now = Date()
+            guard var snapshot = NowPlayingActivityShared.readWidgetSnapshot() else {
+                // The app reloads timelines on track/play-state changes; the
+                // hourly refresh is only a safety net.
+                completion(Timeline(entries: [Entry(date: now, snapshot: nil)],
+                                    policy: .after(now.addingTimeInterval(3600))))
+                return
+            }
+            // Entries carry the snapshot for display; strip the lyric lines
+            // so each of the (potentially ~80) entries doesn't duplicate
+            // the whole song's lyrics in the timeline archive.
+            let lines = snapshot.lyricLines ?? []
+            snapshot.lyricLines = nil
+            let elapsed = snapshot.elapsed ?? 0
+            // Position in the track right now, projected from the anchor
+            // the app wrote. Paused snapshots don't advance.
+            let position = snapshot.isPlaying
+                ? elapsed + now.timeIntervalSince(snapshot.updatedAt)
+                : elapsed
+            let duration = snapshot.duration ?? lines.last?.time ?? 0
+            // Stale snapshot (app killed mid-song, no reload since): past
+            // the end of the track the lyric would be wrong, so drop it.
+            guard !lines.isEmpty, position <= duration + 5 else {
+                completion(Timeline(entries: [Entry(date: now, snapshot: snapshot)],
+                                    policy: .after(now.addingTimeInterval(3600))))
+                return
+            }
+            guard snapshot.isPlaying else {
+                let lyric = Self.lyric(atPosition: position, in: lines)
+                let entry = Entry(date: now, snapshot: snapshot,
+                                  lyricLine: lyric.current, nextLyricLine: lyric.next)
+                // Resume/seek/track-change reload the timeline from the app.
+                completion(Timeline(entries: [entry],
+                                    policy: .after(now.addingTimeInterval(3600))))
+                return
+            }
+            // Pre-schedule one entry per upcoming lyric line. The system
+            // flips through these on its own — no per-line reload, so the
+            // rolling lyric doesn't burn the WidgetKit refresh budget.
+            // Entry dates are best-effort: the system may render a line a
+            // little late, it just can't be early.
+            var entries: [Entry] = []
+            let current = Self.lyric(atPosition: position, in: lines)
+            entries.append(Entry(date: now, snapshot: snapshot,
+                                 lyricLine: current.current, nextLyricLine: current.next))
+            for (index, line) in lines.enumerated() where line.time > position {
+                // Wall-clock moment this line starts, from the anchor.
+                let date = snapshot.updatedAt.addingTimeInterval(line.time - elapsed)
+                guard date > now else { continue }
+                entries.append(Entry(
+                    date: date, snapshot: snapshot,
+                    lyricLine: line.text,
+                    nextLyricLine: index + 1 < lines.count ? lines[index + 1].text : nil))
+                if entries.count >= 100 { break }
+            }
+            // Ask again at the end of the track; normally the app has
+            // already reloaded with the next song by then.
+            let end = snapshot.updatedAt.addingTimeInterval(max(duration - elapsed, 60))
+            completion(Timeline(entries: entries, policy: .after(max(end, now.addingTimeInterval(60)))))
+        }
+
+        private static func lyric(at date: Date,
+                                  in snapshot: NowPlayingActivityShared.WidgetSnapshot?)
+            -> (current: String?, next: String?) {
+            guard let snapshot, let lines = snapshot.lyricLines, !lines.isEmpty else {
+                return (nil, nil)
+            }
+            let elapsed = snapshot.elapsed ?? 0
+            let position = snapshot.isPlaying
+                ? elapsed + date.timeIntervalSince(snapshot.updatedAt)
+                : elapsed
+            if let duration = snapshot.duration, position > duration + 5 {
+                return (nil, nil)
+            }
+            return lyric(atPosition: position, in: lines)
+        }
+
+        private static func lyric(atPosition position: Double,
+                                  in lines: [NowPlayingActivityShared.WidgetSnapshot.LyricLine])
+            -> (current: String?, next: String?) {
+            var current: String?
+            for (index, line) in lines.enumerated() {
+                if line.time <= position {
+                    current = line.text
+                } else {
+                    return (current, line.text)
+                }
+                if index == lines.count - 1 {
+                    return (current, nil)
+                }
+            }
+            return (current, nil)
         }
     }
 }
@@ -149,13 +244,33 @@ private struct NowPlayingWidgetView: View {
                 Text(snapshot.title)
                     .font(.system(size: 19, weight: .bold))
                     .foregroundStyle(.white)
-                    .lineLimit(2)
+                    // One line when lyrics are showing, so the column
+                    // (title/artist/lyric/controls) fits the medium height.
+                    .lineLimit(entry.lyricLine == nil ? 2 : 1)
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 Text(snapshot.artist)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(1)
-                if !snapshot.album.isEmpty {
+                if let lyricLine = entry.lyricLine {
+                    // Rolling lyric: current line bright, next line dimmed.
+                    // Takes the album row's place to keep the height.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(lyricLine)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                        if let nextLyricLine = entry.nextLyricLine {
+                            Text(nextLyricLine)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.top, 4)
+                    .contentTransition(.opacity)
+                } else if !snapshot.album.isEmpty {
                     HStack(spacing: 4) {
                         Image(systemName: "opticaldisc")
                             .font(.system(size: 11))

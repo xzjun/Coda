@@ -30,6 +30,10 @@ final class NowPlayingManager {
     }
     private var liveActivityState: LiveActivityPush?
     private var liveActivityArtworkFileName: String?
+    /// Signature of the lyric lines last written into the widget snapshot,
+    /// so interim/final lyric loads with identical lines don't each burn a
+    /// timeline reload.
+    private var widgetLyricSignature: String?
     #endif
 
     private init() {}
@@ -142,6 +146,21 @@ final class NowPlayingManager {
                 }
             }
             .store(in: &playbackStateCancellables)
+
+        #if os(iOS)
+        // Lyrics load asynchronously after the track starts (and can be
+        // replaced when the user picks another source), well after the
+        // track-change snapshot was written. Rewrite the widget snapshot
+        // when they land so the medium widget gets its lyric timeline.
+        // Nil (track change clearing the old lyrics) is skipped: the
+        // track-change push already wrote a lyric-less snapshot.
+        player.$lyrics
+            .sink { [weak self] lyrics in
+                guard let self, lyrics != nil else { return }
+                self.refreshWidgetSnapshotFromPlayer()
+            }
+            .store(in: &playbackStateCancellables)
+        #endif
     }
 
     /// Reflects the current track's hearted state on the like command.
@@ -227,12 +246,23 @@ final class NowPlayingManager {
     private func pushLiveActivity(title: String, artist: String, album: String,
                                   isPlaying: Bool, elapsed: Double, duration: Double, force: Bool) {
         let now = Date()
+        // A seek re-anchors the widget's lyric timeline, so it counts as a
+        // real change even though title/play-state are unchanged.
+        let seeked: Bool = {
+            guard let last = liveActivityState, last.title == title, last.artist == artist,
+                  last.isPlaying == isPlaying else { return false }
+            let predicted = last.isPlaying
+                ? last.elapsed + now.timeIntervalSince(last.updatedAt)
+                : last.elapsed
+            return abs(elapsed - predicted) >= 2
+        }()
         // Widget snapshot only on real changes, not per-second ticks.
-        if force || liveActivityState?.title != title || liveActivityState?.artist != artist
+        if force || seeked || liveActivityState?.title != title || liveActivityState?.artist != artist
             || liveActivityState?.isPlaying != isPlaying
             || liveActivityState?.artworkFileName != liveActivityArtworkFileName {
             writeWidgetSnapshot(title: title, artist: artist, album: album,
-                                isPlaying: isPlaying, updatedAt: now)
+                                isPlaying: isPlaying, elapsed: elapsed, duration: duration,
+                                updatedAt: now)
         }
         guard #available(iOS 16.2, *) else { return }
         if !force, let last = liveActivityState,
@@ -273,6 +303,7 @@ final class NowPlayingManager {
     private func endLiveActivity() {
         liveActivityState = nil
         liveActivityArtworkFileName = nil
+        widgetLyricSignature = nil
         if let url = NowPlayingActivityShared.widgetSnapshotURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -285,12 +316,52 @@ final class NowPlayingManager {
         }
     }
 
+    /// Rewrites the widget snapshot from the player's current state; used
+    /// when lyrics arrive after the track-change snapshot was written.
+    private func refreshWidgetSnapshotFromPlayer() {
+        guard let player, let track = player.currentTrack, let parsed = player.lyrics else { return }
+        // Interim and final lyric loads often carry identical lines; only
+        // the first one needs a timeline reload.
+        let lines = parsed.lines.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        let shift = player.lyricsTimeOffset + 0.2
+        let signature = lines.isEmpty || parsed.isInstrumental ? nil
+            : "\(track.name)|\(lines.count)|\(max((lines.first?.time ?? 0) - shift, 0))|\(max((lines.last?.time ?? 0) - shift, 0))|\(lines.first?.text ?? "")"
+        guard signature != widgetLyricSignature else { return }
+        writeWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
+                            isPlaying: player.isPlaying, elapsed: player.livePlaybackTime,
+                            duration: player.duration, updatedAt: Date())
+    }
+
     private func writeWidgetSnapshot(title: String, artist: String, album: String,
-                                     isPlaying: Bool, updatedAt: Date) {
+                                     isPlaying: Bool, elapsed: Double, duration: Double,
+                                     updatedAt: Date) {
         guard let url = NowPlayingActivityShared.widgetSnapshotURL else { return }
+        // Only attach lyrics that belong to the track being written: on a
+        // track change the player clears `lyrics` before the new track's
+        // snapshot, so a non-nil value here is the current track's (the
+        // title check covers the artwork-refresh path racing a skip).
+        var lyricLines: [NowPlayingActivityShared.WidgetSnapshot.LyricLine]?
+        if let player, player.currentTrack?.name == title, let parsed = player.lyrics,
+           !parsed.isInstrumental {
+            // Match the in-app line-lyric clock: lines lead by 0.2s, plus
+            // the user's per-track timing offset.
+            let shift = player.lyricsTimeOffset + 0.2
+            let lines = parsed.lines
+                .filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+                .map { NowPlayingActivityShared.WidgetSnapshot.LyricLine(
+                    time: max($0.time - shift, 0), text: $0.text) }
+                .sorted { $0.time < $1.time }
+            if !lines.isEmpty { lyricLines = lines }
+        }
+        let signature = lyricLines.map {
+            "\(title)|\($0.count)|\($0.first?.time ?? 0)|\($0.last?.time ?? 0)|\($0.first?.text ?? "")"
+        }
+        widgetLyricSignature = signature
         let snapshot = NowPlayingActivityShared.WidgetSnapshot(
             title: title, artist: artist, album: album, isPlaying: isPlaying,
-            artworkFileName: liveActivityArtworkFileName, updatedAt: updatedAt)
+            artworkFileName: liveActivityArtworkFileName, updatedAt: updatedAt,
+            elapsed: elapsed, duration: duration > 0 ? duration : nil,
+            lyricLines: lyricLines)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: .atomic)
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
@@ -315,8 +386,11 @@ final class NowPlayingManager {
         liveActivityArtworkFileName = name
         // Only refresh if this track is still the one playing.
         guard player?.currentTrack?.id == track.id, let last = liveActivityState else { return }
+        // Live position, not the last push's: this snapshot re-anchors the
+        // widget lyric timeline.
         pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
-                         isPlaying: last.isPlaying, elapsed: last.elapsed, duration: duration, force: true)
+                         isPlaying: last.isPlaying, elapsed: player?.livePlaybackTime ?? last.elapsed,
+                         duration: duration, force: true)
     }
     #endif
 }

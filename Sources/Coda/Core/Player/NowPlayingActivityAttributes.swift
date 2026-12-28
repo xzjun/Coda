@@ -42,12 +42,29 @@ enum NowPlayingActivityShared {
     /// Home-screen widget snapshot, written by the app on every
     /// Now Playing push and read by the widget's timeline provider.
     struct WidgetSnapshot: Codable {
+        /// One timed lyric line; `time` is seconds into the track, already
+        /// adjusted for the in-app lyric lead/offset so the widget can use
+        /// it verbatim.
+        struct LyricLine: Codable {
+            var time: Double
+            var text: String
+        }
+
         var title: String
         var artist: String
         var album: String
         var isPlaying: Bool
         var artworkFileName: String?
         var updatedAt: Date
+        /// Playback position at `updatedAt`, seconds. Optional so snapshots
+        /// written by older builds still decode.
+        var elapsed: Double?
+        var duration: Double?
+        /// The whole track's timed lines, when lyrics have loaded. The
+        /// widget turns these into pre-scheduled timeline entries, so the
+        /// lyric rolls line by line without the app reloading the timeline
+        /// on every line (which WidgetKit would throttle).
+        var lyricLines: [LyricLine]?
     }
 
     static var widgetSnapshotURL: URL? {
