@@ -721,6 +721,7 @@ struct CoverFlowOverlay: View {
         }
         case .albums: return collectionsPage.tab == .albums ? collectionsPage.flowItems(collections.albums) : []
         case .songs(let destination):
+            if let queueSongs { return CoverFlowItem.songs(queueSongs) }
             if let albumSongs { return CoverFlowItem.songs(albumSongs) }
             if albumRowLoading, let track = player.currentTrack {
                 return CoverFlowItem.songs(PhoneFlowSongs(title: track.album.name, tracks: [track],
@@ -735,12 +736,42 @@ struct CoverFlowOverlay: View {
     /// album's songs in album order: the centered cover is the song
     /// playing, the covers beside it are the rest of its album.
     private var currentAlbumID: Int? {
-        guard case .songs = displayed, let track = player.currentTrack, track.album.id != 0 else { return nil }
+        guard case .songs = displayed, !isListPlayback,
+              let track = player.currentTrack, track.album.id != 0 else { return nil }
         return track.album.id
     }
 
+    /// Playing from the user's own list — a playlist, daily/cloud/artist
+    /// list, a feed, or any ad-hoc list queued with no source (search
+    /// results, recents, downloads, home shelves): the row is that list
+    /// itself, the playing song centered, its list mates beside it.
+    /// The album row is only for non-list playback: a single song, or
+    /// the album itself.
+    private var isListPlayback: Bool {
+        // The playing song need not be in the queue: a play-next insert
+        // still sits between its list mates (the center overlay shows it).
+        guard player.currentTrack != nil, !player.queue.isEmpty else { return false }
+        switch player.source {
+        case .album:
+            return false
+        case .playlist, .artist, .daily, .cloud, .qishuiFeed:
+            return true
+        case .none:
+            // One queued song is a single; more is a list played ad hoc.
+            return player.queue.count > 1
+        }
+    }
+
+    /// The playing list as a row, in listed order (shuffle still glides
+    /// to wherever in the list the next song sits).
+    private var queueSongs: PhoneFlowSongs? {
+        guard case .songs = displayed, isListPlayback else { return nil }
+        return PhoneFlowSongs(title: "", tracks: player.queue, isLoading: false,
+                              cover: nil, source: player.source, context: nil)
+    }
+
     private var albumSongs: PhoneFlowSongs? {
-        guard case .songs = displayed, let track = player.currentTrack else { return nil }
+        guard case .songs = displayed, !isListPlayback, let track = player.currentTrack else { return nil }
         if track.album.id != 0 {
             if let row = center.albumRows[track.album.id] { return row }
             // Still loading, or would not load: no album row yet.
@@ -770,6 +801,10 @@ struct CoverFlowOverlay: View {
     }
 
     private var albumRowKey: String {
+        if let queueSongs {
+            let tracks = queueSongs.tracks
+            return "queue-\(queueSongs.source.sourceID)-\(tracks.count)-\(tracks.first?.id ?? 0)-\(tracks.last?.id ?? 0)"
+        }
         if let songs = albumSongs { return "album-\(songs.source.sourceID)-\(songs.title)" }
         return albumRowLoading ? "album-loading" : "page"
     }
@@ -792,8 +827,8 @@ struct CoverFlowOverlay: View {
     }
 
     private func initial(of page: Page) -> String? {
-        if let albumSongs, let current = player.currentTrack,
-           albumSongs.tracks.contains(where: { $0.id == current.id }) { return String(current.id) }
+        if let row = queueSongs ?? albumSongs, let current = player.currentTrack,
+           row.tracks.contains(where: { $0.id == current.id }) { return String(current.id) }
         // What is playing from here comes first, then where the row was left.
         if let songs = songs(of: page), PlayerService.shared.source == songs.source,
            let current = PlayerService.shared.currentTrack,
@@ -818,6 +853,11 @@ struct CoverFlowOverlay: View {
 
     private func play(_ item: CoverFlowItem) {
         guard case .track(let id) = item.target else { return CoverFlowPlayback.shared.play(item.target) }
+        if let queueSongs, let track = queueSongs.tracks.first(where: { $0.id == id }) {
+            // Already the playing list: jump within it, keeping its
+            // source, context, and shuffle order.
+            return PlayerService.shared.playTrack(track)
+        }
         let row = albumSongs ?? songs
         guard let row, let track = row.tracks.first(where: { $0.id == id }) else { return }
         PlayerService.shared.play(tracks: row.tracks, source: row.source, startAt: track, context: row.context)
