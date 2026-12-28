@@ -183,13 +183,12 @@ private struct NowPlayingWidgetView: View {
             ZStack {
                 if let artwork {
                     artworkView(artwork)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .blur(radius: family == .systemMedium ? 28 : 0)
-                        .scaleEffect(family == .systemMedium ? 1.25 : 1)
+                        .frame(width: geo.size.width * 1.4, height: geo.size.height * 1.4)
+                        .blur(radius: family == .systemMedium ? 40 : 0)
                         .clipped()
                     if family == .systemMedium {
                         LinearGradient(
-                            colors: [.black.opacity(0.35), .black.opacity(0.62)],
+                            colors: [.black.opacity(0.18), .black.opacity(0.38)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     } else {
