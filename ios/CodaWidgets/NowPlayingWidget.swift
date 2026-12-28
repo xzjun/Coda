@@ -237,8 +237,8 @@ private struct NowPlayingWidgetView: View {
                 .padding(.top, 2)
             Spacer(minLength: 0)
         }
-        .padding(14)
         .overlay { controls(snapshot, buttonSize: 26) }
+        .padding(14)
     }
 
     private func medium(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
