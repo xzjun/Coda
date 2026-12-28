@@ -346,8 +346,9 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.62))
                     .padding(.top, 2)
                 }
+                // Left-aligned with the title/artist/lyric column
+                // above, not centred in the column.
                 controls(snapshot, buttonSize: buttonSize)
-                    .frame(maxWidth: .infinity)
                     .padding(.top, 8)
             }
             Spacer(minLength: 0)
