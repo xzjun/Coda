@@ -144,12 +144,12 @@ final class SearchViewModel: ObservableObject {
                 case .albums: type = .albums
                 default: type = .playlists
                 }
-                let result = try await search(trimmed, type, tab == .songs ? 100 : 50, 0)
+                let result = try await search(trimmed, type, tab == .songs ? 28 : 50, 0)
                 guard !Task.isCancelled, generation == request else { return }
                 switch tab {
                 case .songs:
                     songs = result.songs ?? []
-                    updateSongPage(result, limit: 100)
+                    updateSongPage(result, limit: 28)
                 case .artists:
                     artists = result.artists ?? []
                     updateCardPage(tab, count: artists.count, total: result.artistCount, limit: 50)
@@ -182,7 +182,7 @@ final class SearchViewModel: ObservableObject {
         let request = generation
         let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let offset = songOffset
-        let limit = activeTab == .all ? 28 : 100
+        let limit = 28
         isLoadingMoreSongs = true
         songPageError = nil
         defer { if generation == request { isLoadingMoreSongs = false } }
@@ -864,8 +864,13 @@ private struct SearchResultsView: View {
                     .frame(minHeight: 300)
             }
         case .songs:
-            songResults(model.songs)
-            songPageFooter
+            if model.songs.isEmpty, !model.isLoading {
+                EmptyStateView(icon: "magnifyingglass", title: "没有找到相关结果")
+                    .frame(minHeight: 300)
+            } else {
+                songResults(model.songs)
+                songPageFooter
+            }
         case .artists:
             CardGrid(minWidth: 140, fixedColumnWidth: false) {
                 artistCards(model.artists)
