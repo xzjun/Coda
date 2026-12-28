@@ -7,6 +7,17 @@ import WidgetKit
 /// snapshot the app writes on every Now Playing push (see NowPlayingManager).
 struct NowPlayingWidget: Widget {
     var body: some WidgetConfiguration {
+        // Full-bleed artwork: system content margins would inset the
+        // background and leave a rim around the cover, so opt out and
+        // pad the content ourselves (contentPadding in the view).
+        if #available(iOS 17.0, *) {
+            configuration.contentMarginsDisabled()
+        } else {
+            configuration
+        }
+    }
+
+    private var configuration: some WidgetConfiguration {
         StaticConfiguration(kind: "NowPlayingWidget", provider: Provider()) { entry in
             NowPlayingWidgetView(entry: entry)
         }
@@ -140,13 +151,9 @@ private struct NowPlayingWidgetView: View {
 
     private var snapshot: NowPlayingActivityShared.WidgetSnapshot? { entry.snapshot }
 
-    /// iOS 17+ widgets get system content margins and the background
-    /// goes through containerBackground (edge-to-edge); our own padding
-    /// would double the inset. Pre-17 has no margins, keep the 14.
-    private var contentPadding: CGFloat {
-        if #available(iOS 17.0, *) { return 0 }
-        return 14
-    }
+    /// Content margins are disabled (see configuration) so the cover
+    /// bleeds to the widget corners; inset text/controls ourselves.
+    private var contentPadding: CGFloat { 16 }
 
     private var artwork: UIImage? {
         guard let fileName = snapshot?.artworkFileName,
@@ -185,13 +192,14 @@ private struct NowPlayingWidgetView: View {
     private var background: some View {
         GeometryReader { geo in
             ZStack {
+                Color.black
                 if let artwork {
                     artworkView(artwork)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .blur(radius: family == .systemMedium ? 40 : 0)
                         // Scale past the edges so the blur's transparent
                         // fringe never shows as a dark rim.
-                        .scaleEffect(family == .systemMedium ? 1.3 : 1)
+                        .scaleEffect(family == .systemMedium ? 1.3 : 1.05)
                         .clipped()
                     if family == .systemMedium {
                         LinearGradient(
