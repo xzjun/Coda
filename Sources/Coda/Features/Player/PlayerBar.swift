@@ -228,13 +228,13 @@ struct AdaptiveCapsulePlayerBar: View {
     }
 
     private var subtitleText: String {
-        guard let track = player.currentTrack else { return "Coda" }
+        guard let track = player.currentTrack else { return "Coda+" }
         let artist = track.artistNames
         let album = track.album.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !artist.isEmpty, !album.isEmpty {
             return "\(artist) — \(album)"
         }
-        return artist.isEmpty ? (album.isEmpty ? "Coda" : album) : artist
+        return artist.isEmpty ? (album.isEmpty ? "Coda+" : album) : artist
     }
 
     @ViewBuilder
@@ -609,7 +609,7 @@ private struct DockedPlayerBar: View {
                         .frame(height: 18)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(player.currentTrack?.artistNames ?? "Coda")
+                    Text(player.currentTrack?.artistNames ?? "Coda+")
                         .font(Theme.Typography.secondary)
                         .frame(height: 16)
                         .foregroundStyle(.secondary)
