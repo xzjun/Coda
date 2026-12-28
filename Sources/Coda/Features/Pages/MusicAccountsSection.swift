@@ -82,7 +82,6 @@ struct MusicAccountsSection: View {
             #endif
         } header: {
             HStack {
-                Text("账号管理")
                 Spacer()
                 #if os(macOS)
                 Button(isReordering ? "完成" : "排序") { setReordering(!isReordering) }
