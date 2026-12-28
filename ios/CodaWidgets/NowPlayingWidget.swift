@@ -371,18 +371,12 @@ private struct NowPlayingWidgetView: View {
     }
 
     private func controlLabel(_ systemName: String, size: CGFloat) -> some View {
-        ZStack {
-            Circle().fill(.white.opacity(0.18))
-            Circle().strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.9), .white.opacity(0.15), .cyan.opacity(0.5)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                lineWidth: 1)
-            Image(systemName: systemName)
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white)
-        }
-        .frame(width: size, height: size)
-        .contentShape(Circle())
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+            .frame(width: size, height: size)
+            .contentShape(Circle())
     }
 
     private func statusPill(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
