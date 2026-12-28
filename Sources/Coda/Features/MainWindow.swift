@@ -470,16 +470,16 @@ struct MainWindow: View {
             }
             .preference(key: AppPageBackgroundKey.self, value: legacyPageBackground)
         } else {
-            let topInset: CGFloat = 8
-            ZStack {
-                browsingStage(size: size, topTitleInset: safeAreaInsets.top + topInset,
-                              bottomCoverFlowInset: wideBottomChromeHeight + safeAreaInsets.bottom)
+            // Native design: system TabView, sidebar-adaptable. iPad gets the
+            // floating top tab bar with the liquid-glass dragging lens and
+            // the expandable sidebar from the OS itself.
+            ZStack(alignment: .bottom) {
+                nativeIPadTabView(size: size)
                 if !compactWindowLayout {
-                    wideFloatingOverlays(topInset: topInset, leadingInset: 20, trailingInset: 20,
-                                         bottomInset: LandscapeChromeBar.bottomInset)
+                    wideBottomBar(bottomInset: LandscapeChromeBar.bottomInset)
+                        .padding(.bottom, LandscapeChromeBar.bottomInset)
                 } else {
                     compactBottomChrome
-                        .frame(maxHeight: .infinity, alignment: .bottom)
                         .zIndex(1)
                 }
             }
@@ -616,6 +616,42 @@ struct MainWindow: View {
 
     /// Kept structurally stable across wide ↔ compact width transitions so all three
     /// navigation stacks preserve their scroll positions and pushed pages during resize.
+    #if os(iOS)
+    @ViewBuilder
+    private func nativeIPadTabView(size: CGSize) -> some View {
+        if #available(iOS 26.0, *) {
+            TabView(selection: $selectedTab) {
+                Tab("主页", systemImage: "house", value: IOSTab.home) {
+                    tabStack(.home, width: size.width) { HomeView() }
+                }
+                Tab("推荐", systemImage: "sparkles", value: IOSTab.search) {
+                    tabStack(.search, width: size.width) {
+                        SearchView(query: "", focusRequested: $searchFocusRequested, externalQuery: $topSearchQuery).id(accountSession.sessionRevision)
+                    }
+                }
+                Tab(value: IOSTab.library) {
+                    tabStack(.library, width: size.width) { LibraryView(showLogin: $showLogin) }
+                } label: {
+                    Label {
+                        Text("音乐库")
+                    } icon: {
+                        Image(uiImage: LibraryStackIcon.tabBarImage)
+                    }
+                }
+                Tab("搜索", systemImage: "magnifyingglass", value: IOSTab.find, role: .search) {
+                    tabStack(.find, width: size.width) {
+                        SearchView(query: "", isDedicatedSearch: true, externalQuery: $topSearchQuery).id(accountSession.sessionRevision)
+                    }
+                }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .onChange(of: selectedTab) { tab in pagerTab = tab }
+        } else {
+            browsingStage(size: size, topTitleInset: 8, bottomCoverFlowInset: wideBottomChromeHeight)
+        }
+    }
+    #endif
+
     private func browsingStage(size: CGSize, topTitleInset: CGFloat, bottomCoverFlowInset: CGFloat) -> some View {
         ZStack {
             ZStack {
