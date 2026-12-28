@@ -159,7 +159,20 @@ private struct AppRootNavigationTitle: ViewModifier {
     #endif
     @Environment(\.compactWindowLayout) private var compactWindowLayout
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content.navigationBarHidden(true)
+        } else {
+            titledContent(content)
+        }
+        #else
+        titledContent(content)
+        #endif
+    }
+
+    private func titledContent(_ content: Content) -> some View {
         content
             #if os(iOS)
             // Still named for pushed pages' back buttons.
