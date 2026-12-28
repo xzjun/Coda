@@ -1487,7 +1487,6 @@ struct ScopeGlassCapsule: View {
             .allowsHitTesting(false)
         }
         .frame(width: totalWidth, height: height)
-        .background(Color.primary.opacity(0.06), in: Capsule())
         .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 2)
