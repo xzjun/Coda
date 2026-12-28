@@ -123,7 +123,6 @@ private struct NowPlayingWidgetView: View {
 
     private func small(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            statusPill(snapshot)
             Spacer(minLength: 0)
             Text(snapshot.title)
                 .font(.system(size: 17, weight: .bold))
@@ -147,8 +146,7 @@ private struct NowPlayingWidgetView: View {
         HStack(spacing: 16) {
             artworkCard(size: 104)
             VStack(alignment: .leading, spacing: 3) {
-                statusPill(snapshot)
-                    .padding(.bottom, 6)
+                        .padding(.bottom, 6)
                 Text(snapshot.title)
                     .font(.system(size: 19, weight: .bold))
                     .foregroundStyle(.white)
