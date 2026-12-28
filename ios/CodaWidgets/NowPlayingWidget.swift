@@ -160,7 +160,7 @@ private struct NowPlayingWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .widgetBackground { background }
+        .background { background }
     }
 
     @ViewBuilder
