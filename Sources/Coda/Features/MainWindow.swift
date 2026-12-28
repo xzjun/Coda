@@ -1447,8 +1447,8 @@ private struct ScopeGlassCapsule: View {
     @State private var dragStartIndex: Int?
 
     private var items: [GlassTabBar.Item] { IOSTab.barItems.filter { $0.tab != .find } }
-    private let segmentWidth: CGFloat = 78
-    private let height: CGFloat = 46
+    private let segmentWidth: CGFloat = 84
+    private let height: CGFloat = 50
 
     var body: some View {
         let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? 0
@@ -1460,11 +1460,11 @@ private struct ScopeGlassCapsule: View {
             // The selection pill itself is the liquid glass: it refracts and
             // magnifies what is under it while it follows the finger.
             Color.clear
-                .frame(width: segmentWidth - 4, height: height - 6)
+                .frame(width: segmentWidth + 12, height: height + 10)
                 .compatGlass(interactive: true, in: Capsule())
-                .scaleEffect(dragging ? 1.18 : 1)
+                .scaleEffect(dragging ? 1.12 : 1)
                 .shadow(color: .black.opacity(dragging ? 0.22 : 0.08), radius: dragging ? 14 : 5, y: 3)
-                .offset(x: pillX + 2)
+                .offset(x: pillX - 6)
                 .animation(.spring(response: 0.32, dampingFraction: 0.82), value: dragging)
             HStack(spacing: 0) {
                 ForEach(items, id: \.tab) { item in

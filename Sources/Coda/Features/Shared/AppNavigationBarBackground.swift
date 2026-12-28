@@ -151,6 +151,7 @@ private struct AppRootNavigationTitle: ViewModifier {
     var phoneLayout = PhonePageLayout()
     @Environment(\.phoneLandscapeChrome) private var phoneLandscapeChrome
     @Environment(\.appMainTitleHidden) private var mainTitleHidden
+    @Environment(\.sidebarExpanded) private var sidebarExpanded
     private var drawsTitle: Bool { tabRoot && phoneLayout.isEnabled && !phoneLandscapeChrome }
     #endif
     #if os(macOS)
@@ -163,7 +164,7 @@ private struct AppRootNavigationTitle: ViewModifier {
             #if os(iOS)
             // Still named for pushed pages' back buttons.
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(drawsTitle ? .inline : .large)
+            .navigationBarTitleDisplayMode(drawsTitle || sidebarExpanded ? .inline : .large)
             .environment(\.appTabRootTitle, drawsTitle ? title : nil)
             .toolbar {
                 if drawsTitle {
