@@ -18,13 +18,35 @@ enum NowPlayingActivityShared {
         return "group.\(bundleID)"
     }
 
+    /// App Groups a resigning tool （全能签/SideStore/AltStore) actually
+    /// granted, recorded under `ALTAppGroups` in Info.plist. Re-signing
+    /// rewrites the group id (usually by appending the team id), so the
+    /// entitled/derived names below no longer resolve and the widget
+    /// stays on idle. The tool writes this key into both the app and
+    /// each appex, so both sides read the same list.
+    static var resignedAppGroups: [String] {
+        switch Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") {
+        case let groups as [String]:
+            return groups
+        case let group as String:
+            return [group]
+        case let mapping as [String: String]:
+            return Array(mapping.values)
+        default:
+            return []
+        }
+    }
+
     static var containerURL: URL? {
-        // Entitlements pin group.com.xzjun.coda; resigning tools may change
-        // the bundle id, which would make the derived group mismatch the
-        // entitlement and containerURL nil (widget stuck on idle).
-        // Try the entitled group first, then the derived one; app and
-        // extension try the same list so they land in the same container.
-        for id in ["group.com.xzjun.coda", appGroupIdentifier] {
+        // Order: groups the resigning tool granted (ALTAppGroups), then
+        // the entitled group.com.xzjun.coda, then the bundle-derived one.
+        // App and extension try the same list so they land in the same
+        // container.
+        var seen = Set<String>()
+        let candidates = (resignedAppGroups
+            + ["group.com.xzjun.coda", appGroupIdentifier])
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        for id in candidates {
             if let url = FileManager.default
                 .containerURL(forSecurityApplicationGroupIdentifier: id) {
                 return url
