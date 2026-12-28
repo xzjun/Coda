@@ -163,7 +163,7 @@ private struct AppRootNavigationTitle: ViewModifier {
         content
             #if os(iOS)
             // Still named for pushed pages' back buttons.
-            .navigationTitle(title)
+            .navigationTitle(UIDevice.current.userInterfaceIdiom == .pad ? "" : title)
             .navigationBarTitleDisplayMode(drawsTitle || sidebarExpanded ? .inline : .large)
             .environment(\.appTabRootTitle, drawsTitle ? title : nil)
             .toolbar {
