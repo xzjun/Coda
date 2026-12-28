@@ -1487,7 +1487,7 @@ struct ScopeGlassCapsule: View {
 
     private var items: [GlassTabBar.Item] { IOSTab.barItems.filter { $0.tab != .find } }
     private let segmentWidth: CGFloat = 64
-    private let height: CGFloat = 38
+    private let height: CGFloat = 34
 
     var body: some View {
         let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? -1
