@@ -433,7 +433,7 @@ private struct NativeIPadWideTopClearance: ViewModifier {
     func body(content: Content) -> some View {
         if UIDevice.current.userInterfaceIdiom == .pad, chrome == .native, !compactWindowLayout {
             content.safeAreaInset(edge: .top, spacing: 0) {
-                Color.clear.frame(height: 56)
+                Color.clear.frame(height: 76)
             }
         } else {
             content
