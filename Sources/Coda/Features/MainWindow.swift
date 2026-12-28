@@ -645,6 +645,7 @@ struct MainWindow: View {
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
+            .defaultAdaptableTabBarPlacement(.tabBar)
             .onChange(of: selectedTab) { tab in pagerTab = tab }
         } else {
             browsingStage(size: size, topTitleInset: 8, bottomCoverFlowInset: wideBottomChromeHeight)
