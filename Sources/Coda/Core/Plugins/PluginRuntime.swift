@@ -354,7 +354,7 @@ final class PluginRuntime: @unchecked Sendable {
     private func setupObject(in context: JSContext) -> JSValue {
         var sources: [String: Any] = [:]
         for source in manifest.sources { sources[source.id] = ["requires": source.requires] }
-        let language = Locale.preferredLanguages.first ?? "zh-Hans"
+        let language = "zh-Hans"
         var locales: [String: Any] = [:]
         if let folder = manifest.locales {
             let url = directory.appendingPathComponent(folder, isDirectory: true)
