@@ -146,7 +146,6 @@ private struct NowPlayingWidgetView: View {
         HStack(spacing: 16) {
             artworkCard(size: 104)
             VStack(alignment: .leading, spacing: 3) {
-                        .padding(.bottom, 6)
                 Text(snapshot.title)
                     .font(.system(size: 19, weight: .bold))
                     .foregroundStyle(.white)
