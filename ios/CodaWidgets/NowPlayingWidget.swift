@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// Home-screen Now Playing widget. Data comes from the App Group snapshot
-/// the app writes on every Now Playing push (see NowPlayingManager).
+/// Home-screen Now Playing widget, Apple Music style: artwork fills the
+/// widget, text sits on a gradient over it. Data comes from the App Group
+/// snapshot the app writes on every Now Playing push (see NowPlayingManager).
 struct NowPlayingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "NowPlayingWidget", provider: Provider()) { entry in
@@ -42,114 +43,233 @@ private struct NowPlayingWidgetView: View {
     let entry: NowPlayingWidget.Entry
     @Environment(\.widgetFamily) private var family
 
+    private var snapshot: NowPlayingActivityShared.WidgetSnapshot? { entry.snapshot }
+    private var artwork: UIImage? {
+        guard let fileName = snapshot?.artworkFileName,
+              let container = NowPlayingActivityShared.containerURL else { return nil }
+        return UIImage(contentsOfFile: container.appendingPathComponent(fileName).path)
+    }
+
     var body: some View {
         Group {
-            if let snapshot = entry.snapshot {
-                playing(snapshot)
+            if let snapshot {
+                if family == .systemMedium {
+                    medium(snapshot)
+                } else {
+                    small(snapshot)
+                }
+            } else if family == .systemMedium {
+                idleMedium
             } else {
-                idle
+                idleSmall
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(14)
-        .widgetBackground()
+        .widgetBackground { background }
     }
 
+    // MARK: - Backgrounds
+
+    /// Small: sharp artwork full-bleed with a bottom gradient for the text.
+    /// Medium: the same artwork blurred and darkened behind the info column.
+    /// No artwork / idle: accent gradient with a note watermark.
     @ViewBuilder
-    private func playing(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
-        if family == .systemMedium {
-            HStack(spacing: 14) {
-                artwork(snapshot, size: 96)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(snapshot.title)
-                        .font(.headline)
-                        .lineLimit(2)
-                    Text(snapshot.artist)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    status(snapshot)
+    private var background: some View {
+        GeometryReader { geo in
+            ZStack {
+                if let artwork {
+                    Image(uiImage: artwork)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .blur(radius: family == .systemMedium ? 28 : 0)
+                        .scaleEffect(family == .systemMedium ? 1.25 : 1)
+                        .clipped()
+                    if family == .systemMedium {
+                        LinearGradient(
+                            colors: [.black.opacity(0.35), .black.opacity(0.62)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        )
+                    } else {
+                        LinearGradient(
+                            colors: [.black.opacity(0.08), .clear, .black.opacity(0.72)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    }
+                } else {
+                    LinearGradient(
+                        colors: [Color(red: 0.04, green: 0.52, blue: 1),
+                                 Color(red: 0, green: 0.36, blue: 0.84),
+                                 Color(red: 0.10, green: 0.16, blue: 0.55)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                    Image(systemName: "music.note")
+                        .font(.system(size: geo.size.height * 0.85, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.14))
+                        .rotationEffect(.degrees(-12))
+                        .offset(x: geo.size.width * 0.30, y: geo.size.height * 0.10)
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.28)],
+                        startPoint: .top, endPoint: .bottom
+                    )
                 }
-                Spacer(minLength: 0)
             }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                artwork(snapshot, size: 56)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snapshot.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    Text(snapshot.artist)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                status(snapshot)
-            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
     }
 
-    private var idle: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                Color(red: 0.04, green: 0.52, blue: 1)
-                Image(systemName: "music.note")
-                    .font(.system(size: 26, weight: .semibold))
+    // MARK: - Playing
+
+    private func small(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            statusPill(snapshot)
+            Spacer(minLength: 0)
+            Text(snapshot.title)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+            Text(snapshot.artist)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.78))
+                .lineLimit(1)
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                .padding(.top, 2)
+        }
+        .padding(14)
+    }
+
+    private func medium(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        HStack(spacing: 16) {
+            artworkCard(size: 104)
+            VStack(alignment: .leading, spacing: 3) {
+                statusPill(snapshot)
+                    .padding(.bottom, 6)
+                Text(snapshot.title)
+                    .font(.system(size: 19, weight: .bold))
                     .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                Text(snapshot.artist)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                if !snapshot.album.isEmpty {
+                    HStack(spacing: 4) {
+                        Image(systemName: "opticaldisc")
+                            .font(.system(size: 11))
+                        Text(snapshot.album)
+                            .font(.system(size: 12))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(.white.opacity(0.62))
+                    .padding(.top, 2)
+                }
             }
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text("Coda+")
-                .font(.headline)
-            Text("暂无播放")
-                .font(.caption)
-                .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
-    }
-
-    private func status(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
-        Image(systemName: snapshot.isPlaying ? "waveform" : "pause.fill")
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Color(red: 0.04, green: 0.52, blue: 1))
+        .padding(14)
     }
 
     @ViewBuilder
-    private func artwork(_ snapshot: NowPlayingActivityShared.WidgetSnapshot, size: CGFloat) -> some View {
-        if let image = artworkImage(snapshot) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
-        } else {
-            ZStack {
-                Color(red: 0.04, green: 0.52, blue: 1)
-                Image(systemName: "music.note")
-                    .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundStyle(.white)
+    private func artworkCard(size: CGFloat) -> some View {
+        Group {
+            if let artwork {
+                Image(uiImage: artwork)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color.white.opacity(0.18)
+                    Image(systemName: "music.note")
+                        .font(.system(size: size * 0.42, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
             }
-            .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
         }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.white.opacity(0.25), lineWidth: 0.5)
+        )
+        .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
     }
 
-    private func artworkImage(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> UIImage? {
-        guard let fileName = snapshot.artworkFileName,
-              let container = NowPlayingActivityShared.containerURL else { return nil }
-        return UIImage(contentsOfFile: container.appendingPathComponent(fileName).path)
+    private func statusPill(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: snapshot.isPlaying ? "waveform" : "pause.fill")
+                .font(.system(size: 11, weight: .bold))
+            Text(snapshot.isPlaying ? "正在播放" : "已暂停")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(.white.opacity(0.22), in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 0.5))
+    }
+
+    // MARK: - Idle
+
+    private var idleSmall: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            noteBadge(size: 44)
+            Spacer(minLength: 0)
+            Text("Coda+")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+            Text("暂无播放 · 点开听歌")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.78))
+                .lineLimit(1)
+                .padding(.top, 2)
+        }
+        .padding(14)
+    }
+
+    private var idleMedium: some View {
+        HStack(spacing: 16) {
+            noteBadge(size: 76)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Coda+")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("暂无播放")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text("点开选一首歌开始听")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.62))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+    }
+
+    private func noteBadge(size: CGFloat) -> some View {
+        Image(systemName: "music.note")
+            .font(.system(size: size * 0.46, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(.white.opacity(0.20),
+                        in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                    .strokeBorder(.white.opacity(0.30), lineWidth: 0.5)
+            )
+            .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
     }
 }
 
 private extension View {
     @ViewBuilder
-    func widgetBackground() -> some View {
+    func widgetBackground<Background: View>(@ViewBuilder _ background: () -> Background) -> some View {
         if #available(iOS 17.0, *) {
-            containerBackground(for: .widget) { Color(.systemBackground) }
+            containerBackground(for: .widget) { background() }
         } else {
-            background(Color(.systemBackground))
+            self.background(background())
         }
     }
 }
