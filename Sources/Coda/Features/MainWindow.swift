@@ -777,6 +777,7 @@ struct MainWindow: View {
                 #endif
                 .playerContentInset()
                 .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbar(.hidden, for: .navigationBar)
                 .appDestinations()
         }
         .environment(\.mainColumnGeometry, mainColumnGeometry)
