@@ -139,6 +139,15 @@ private struct NowPlayingWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     private var snapshot: NowPlayingActivityShared.WidgetSnapshot? { entry.snapshot }
+
+    /// iOS 17+ widgets get system content margins and the background
+    /// goes through containerBackground (edge-to-edge); our own padding
+    /// would double the inset. Pre-17 has no margins, keep the 14.
+    private var contentPadding: CGFloat {
+        if #available(iOS 17.0, *) { return 0 }
+        return 14
+    }
+
     private var artwork: UIImage? {
         guard let fileName = snapshot?.artworkFileName,
               let container = NowPlayingActivityShared.containerURL else { return nil }
@@ -160,16 +169,11 @@ private struct NowPlayingWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background { background }
+        .widgetContainerBackground { background }
     }
 
-    @ViewBuilder
     private func artworkView(_ image: UIImage) -> some View {
-        if #available(iOS 18.0, *) {
-            Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
-        } else {
-            Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
-        }
+        Image(uiImage: image).resizable().scaledToFill()
     }
 
     // MARK: - Backgrounds
@@ -183,12 +187,15 @@ private struct NowPlayingWidgetView: View {
             ZStack {
                 if let artwork {
                     artworkView(artwork)
-                        .frame(width: geo.size.width * (family == .systemMedium ? 1.4 : 1), height: geo.size.height * (family == .systemMedium ? 1.4 : 1))
+                        .frame(width: geo.size.width, height: geo.size.height)
                         .blur(radius: family == .systemMedium ? 40 : 0)
+                        // Scale past the edges so the blur's transparent
+                        // fringe never shows as a dark rim.
+                        .scaleEffect(family == .systemMedium ? 1.3 : 1)
                         .clipped()
                     if family == .systemMedium {
                         LinearGradient(
-                            colors: [.black.opacity(0.18), .black.opacity(0.38)],
+                            colors: [.black.opacity(0.06), .black.opacity(0.26)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     } else {
@@ -237,8 +244,9 @@ private struct NowPlayingWidgetView: View {
                 .padding(.top, 2)
             Spacer(minLength: 0)
         }
-        .overlay { controls(snapshot, buttonSize: 26) }
-        .padding(14)
+        .padding(contentPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .center) { controls(snapshot, buttonSize: 26) }
     }
 
     private func medium(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
@@ -292,7 +300,7 @@ private struct NowPlayingWidgetView: View {
                 qualityCapsule(quality)
             }
         }
-        .padding(14)
+        .padding(contentPadding)
     }
 
     /// Served-quality capsule in the medium widget's top-right corner,
@@ -403,7 +411,7 @@ private struct NowPlayingWidgetView: View {
                 .lineLimit(1)
                 .padding(.top, 2)
         }
-        .padding(14)
+        .padding(contentPadding)
     }
 
     private var idleMedium: some View {
@@ -422,7 +430,7 @@ private struct NowPlayingWidgetView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
+        .padding(contentPadding)
     }
 
     private func noteBadge(size: CGFloat) -> some View {
@@ -440,3 +448,18 @@ private struct NowPlayingWidgetView: View {
     }
 }
 
+private extension View {
+    /// Widget background that fills the whole widget including the
+    /// system content-margin area. Plain `.background` only covers the
+    /// inset content frame, leaving a black rim on iOS 17+.
+    @ViewBuilder
+    func widgetContainerBackground<Background: View>(
+        @ViewBuilder _ background: () -> Background
+    ) -> some View {
+        if #available(iOS 17.0, *) {
+            containerBackground(for: .widget) { background() }
+        } else {
+            self.background { background() }
+        }
+    }
+}
