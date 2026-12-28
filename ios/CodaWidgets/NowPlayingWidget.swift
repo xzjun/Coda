@@ -13,6 +13,10 @@ struct NowPlayingWidget: Widget {
         .configurationDisplayName("正在播放")
         .description("显示当前歌曲封面、歌名、歌手和歌词")
         .supportedFamilies([.systemSmall, .systemMedium])
+        // Artwork bleeds to the widget's rounded corners (Apple Music
+        // style); content insets itself via `contentPadding` instead of
+        // the system content margins.
+        .contentMarginsDisabled()
     }
 
     struct Entry: TimelineEntry {
@@ -165,9 +169,9 @@ private struct NowPlayingWidgetView: View {
 
     private var snapshot: NowPlayingActivityShared.WidgetSnapshot? { entry.snapshot }
 
-    /// System content margins are in effect (diagnostic build), so
-    /// the system already insets content; no extra padding of our own.
-    private var contentPadding: CGFloat { 0 }
+    /// `.contentMarginsDisabled()` removes the system insets so the
+    /// artwork can bleed to the corners; content pads itself instead.
+    private var contentPadding: CGFloat { 16 }
 
     var body: some View {
         Group {
@@ -184,7 +188,7 @@ private struct NowPlayingWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background { background }
+        .widgetContainerBackground { background }
     }
 
     private func artworkView(_ image: UIImage) -> some View {
@@ -204,6 +208,9 @@ private struct NowPlayingWidgetView: View {
                 artworkView(artwork)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
+                    // Small cover bleeds slightly past the edges so no
+                    // hairline border shows at the rounded corners.
+                    .scaleEffect(family == .systemSmall ? 1.15 : 1)
                     .blur(radius: family == .systemSmall ? 0 : 24, opaque: true)
                 if family != .systemSmall {
                     LinearGradient(
@@ -361,17 +368,24 @@ private struct NowPlayingWidgetView: View {
         .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
     }
 
-    /// 上一曲 / 播放暂停 / 下一曲 icons, display only (diagnostic build:
-    /// the three AudioPlaybackIntents are removed; taps open the app).
+    /// 上一曲 / 播放暂停 / 下一曲 interactive keys. Plain white icons, no
+    /// circle background and no glassEffect — the system swallows
+    /// glassEffect inside the widget extension, so the keys vanished.
     private func controls(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
                           buttonSize: CGFloat) -> some View {
         HStack(spacing: 14) {
-            controlLabel("backward.fill", size: buttonSize)
-            controlLabel(snapshot.isPlaying ? "pause.fill" : "play.fill",
-                         size: buttonSize + 6)
-            controlLabel("forward.fill", size: buttonSize)
+            Button(intent: PreviousTrackIntent()) {
+                controlLabel("backward.fill", size: buttonSize)
+            }
+            Button(intent: TogglePlaybackIntent()) {
+                controlLabel(snapshot.isPlaying ? "pause.fill" : "play.fill",
+                             size: buttonSize + 6)
+            }
+            Button(intent: NextTrackIntent()) {
+                controlLabel("forward.fill", size: buttonSize)
+            }
         }
-        .allowsHitTesting(false)
+        .buttonStyle(.plain)
     }
 
     private func controlLabel(_ systemName: String, size: CGFloat) -> some View {
@@ -462,5 +476,23 @@ private struct NowPlayingWidgetView: View {
                     .strokeBorder(.white.opacity(0.30), lineWidth: 0.5)
             )
             .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+    }
+}
+
+extension View {
+    /// `containerBackground(for: .widget)` fills the whole widget
+    /// including where the system content margins would be — a plain
+    /// `.background` only covers inside the margins and leaves a ring
+    /// of system container colour around the artwork. The widget
+    /// target deploys to iOS 17, so the fallback is only belt-and-braces.
+    @ViewBuilder
+    func widgetContainerBackground<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        if #available(iOS 17.0, *) {
+            containerBackground(for: .widget) { content() }
+        } else {
+            background { content() }
+        }
     }
 }
