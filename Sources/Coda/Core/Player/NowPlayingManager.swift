@@ -398,13 +398,13 @@ final class NowPlayingManager {
         let quality = player?.currentTrack?.name == title ? widgetQualityLabel : nil
         widgetQualitySignature = quality.map { "\(title)|\($0)" }
         // Recent list for the large / extra-large widget: newest first,
-        // current track excluded (it is the header), at most five rows.
+        // current track excluded (it is the header), at most six (extra-large shows two columns of three).
         let currentID = player?.currentTrack?.name == title
             ? player?.currentTrack?.id : nil
         let recentTracks = Array(LocalPlaybackHistory.shared.records
             .map(\.song)
             .filter { $0.id != currentID }
-            .prefix(5))
+            .prefix(6))
         let recent = recentTracks.map { track in
             NowPlayingActivityShared.WidgetSnapshot.RecentItem(
                 trackID: track.id, title: track.name,
@@ -452,7 +452,7 @@ final class NowPlayingManager {
         let recent = LocalPlaybackHistory.shared.records
             .map(\.song)
             .filter { $0.id != track.id }
-            .prefix(5)
+            .prefix(6)
             .map { song in
                 NowPlayingActivityShared.WidgetSnapshot.RecentItem(
                     trackID: song.id, title: song.name,

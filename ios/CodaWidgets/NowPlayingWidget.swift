@@ -195,9 +195,9 @@ private struct NowPlayingWidgetView: View {
                 case .systemMedium:
                     medium(snapshot)
                 case .systemLarge:
-                    large(snapshot, rowCount: 3, compact: false)
+                    large(snapshot, itemCount: 3, columns: 1, compact: false)
                 case .systemExtraLarge:
-                    large(snapshot, rowCount: 5, compact: true)
+                    large(snapshot, itemCount: 6, columns: 2, compact: true)
                 default:
                     small(snapshot)
                 }
@@ -359,21 +359,22 @@ private struct NowPlayingWidgetView: View {
     }
 
     /// Large = the medium layout with a 最近播放 list (3 rows)
-    /// underneath; extra-large (iPad landscape, same height) the
-    /// same with 5 rows, so its header cover and rows run smaller
-    /// to fit. Rows play that song.
+    /// underneath; extra-large (iPad landscape, same height but
+    /// much wider) the same with the list in two columns of 3, so
+    /// its header cover and rows run a little smaller to fit.
+    /// Rows play that song.
     private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
-                       rowCount: Int, compact: Bool) -> some View {
+                       itemCount: Int, columns: Int, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             mediumHeader(snapshot,
-                         coverSize: compact ? 96 : 128,
-                         buttonSize: compact ? 24 : 28)
+                         coverSize: compact ? 112 : 128,
+                         buttonSize: compact ? 26 : 28)
             Text("最近播放")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(.white.opacity(0.9))
                 .padding(.top, compact ? 10 : 14)
                 .padding(.bottom, 4)
-            recentList(snapshot, rowCount: rowCount, compact: compact)
+            recentList(snapshot, itemCount: itemCount, columns: columns, compact: compact)
             Spacer(minLength: 0)
         }
         .padding(contentPadding)
@@ -382,7 +383,7 @@ private struct NowPlayingWidgetView: View {
 
     @ViewBuilder
     private func recentList(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
-                            rowCount: Int, compact: Bool) -> some View {
+                            itemCount: Int, columns: Int, compact: Bool) -> some View {
         // History can repeat a song; duplicate ForEach IDs are a SwiftUI
         // runtime fault, so dedupe by trackID before taking the rows.
         // (No mutated captured var — that doesn't belong in a ViewBuilder.)
@@ -397,9 +398,30 @@ private struct NowPlayingWidgetView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.top, 6)
+        } else if columns > 1 {
+            // Extra-large: two columns, filled left-to-right so the
+            // newest songs read across the top row first. A missing
+            // last item leaves its cell empty, keeping rows aligned.
+            let items = Array(rows.prefix(itemCount))
+            VStack(spacing: 2) {
+                ForEach(Array(stride(from: 0, to: items.count, by: columns)),
+                        id: \.self) { start in
+                    HStack(alignment: .top, spacing: 28) {
+                        ForEach(0..<columns, id: \.self) { column in
+                            if start + column < items.count {
+                                recentRow(items[start + column], compact: compact)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                Color.clear
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             VStack(spacing: 2) {
-                ForEach(Array(rows.prefix(rowCount)), id: \.trackID) { item in
+                ForEach(Array(rows.prefix(itemCount)), id: \.trackID) { item in
                     recentRow(item, compact: compact)
                 }
             }
@@ -408,9 +430,10 @@ private struct NowPlayingWidgetView: View {
 
     private func recentRow(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
                            compact: Bool) -> some View {
-        // Extra-large rows run smaller: five of them plus the
-        // medium-style header must fit the same height as large.
-        let cover: CGFloat = compact ? 34 : 44
+        // Extra-large rows run a little smaller: three rows of them
+        // plus the medium-style header must fit the same height
+        // as large.
+        let cover: CGFloat = compact ? 40 : 44
         return Button(intent: PlayRecentTrackIntent(trackID: item.trackID)) {
             HStack(spacing: 12) {
                 Group {
@@ -447,6 +470,7 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
