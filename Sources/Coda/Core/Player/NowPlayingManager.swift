@@ -1,6 +1,10 @@
 import Combine
 import Foundation
 import MediaPlayer
+#if os(iOS)
+import ActivityKit
+import UIKit
+#endif
 
 /// System Now Playing integration: media keys, Control Center, lock-screen metadata.
 @MainActor
@@ -11,6 +15,21 @@ final class NowPlayingManager {
     private var artworkTask: Task<Void, Never>?
     private var playbackStateCancellables: Set<AnyCancellable> = []
     private var info: [String: Any] = [:]
+    #if os(iOS)
+    /// Last state pushed to the Live Activity, to avoid burning the update
+    /// budget on the per-second elapsed ticks. A plain mirror struct: the
+    /// ActivityKit types are iOS 16.1+ and cannot be stored properties here.
+    private struct LiveActivityPush {
+        var title: String
+        var artist: String
+        var isPlaying: Bool
+        var elapsed: Double
+        var artworkFileName: String?
+        var updatedAt: Date
+    }
+    private var liveActivityState: LiveActivityPush?
+    private var liveActivityArtworkFileName: String?
+    #endif
 
     private init() {}
 
@@ -149,6 +168,11 @@ final class NowPlayingManager {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = .playing
         refreshLikeState()
+        #if os(iOS)
+        liveActivityArtworkFileName = nil
+        pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
+                         isPlaying: true, elapsed: 0, duration: duration, force: true)
+        #endif
 
         artworkTask?.cancel()
         // 1024px: the lock screen's tap-to-fullscreen artwork presentation
@@ -160,6 +184,9 @@ final class NowPlayingManager {
                 let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
                 self.info[MPMediaItemPropertyArtwork] = artwork
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
+                #if os(iOS)
+                self.writeLiveActivityArtwork(image, track: track, duration: duration)
+                #endif
             }
             if let image = await ImageCache.shared.image(for: url, onCachedImage: apply) {
                 apply(image)
@@ -172,6 +199,13 @@ final class NowPlayingManager {
         info[MPNowPlayingInfoPropertyPlaybackRate] = rate
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = rate > 0 ? .playing : .paused
+        #if os(iOS)
+        if let track = player?.currentTrack {
+            let duration = (info[MPMediaItemPropertyPlaybackDuration] as? TimeInterval) ?? track.duration
+            pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
+                             isPlaying: rate > 0, elapsed: elapsed, duration: duration, force: false)
+        }
+        #endif
     }
 
     func clear() {
@@ -181,5 +215,85 @@ final class NowPlayingManager {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
         MPRemoteCommandCenter.shared().likeCommand.isActive = false
+        #if os(iOS)
+        endLiveActivity()
+        #endif
     }
+
+    #if os(iOS)
+    // MARK: - Live Activity (Dynamic Island / lock screen)
+
+    private func pushLiveActivity(title: String, artist: String, album: String,
+                                  isPlaying: Bool, elapsed: Double, duration: Double, force: Bool) {
+        guard #available(iOS 16.2, *) else { return }
+        let now = Date()
+        if !force, let last = liveActivityState,
+           last.title == title, last.artist == artist, last.isPlaying == isPlaying,
+           last.artworkFileName == liveActivityArtworkFileName {
+            // Skip routine ticks; only a seek (position far from where the
+            // last push predicts) is worth an update.
+            let predicted = last.isPlaying
+                ? last.elapsed + now.timeIntervalSince(last.updatedAt)
+                : last.elapsed
+            if abs(elapsed - predicted) < 2 { return }
+        }
+        let state = NowPlayingActivityAttributes.ContentState(
+            title: title, artist: artist, album: album, isPlaying: isPlaying,
+            elapsed: elapsed, duration: duration,
+            artworkFileName: liveActivityArtworkFileName, updatedAt: now)
+        liveActivityState = LiveActivityPush(
+            title: title, artist: artist, isPlaying: isPlaying, elapsed: elapsed,
+            artworkFileName: liveActivityArtworkFileName, updatedAt: now)
+        Task {
+            let activities = Activity<NowPlayingActivityAttributes>.activities
+            if let activity = activities.first {
+                for stale in activities.dropFirst() {
+                    await stale.end(nil, dismissalPolicy: .immediate)
+                }
+                await activity.update(ActivityContent(state: state, staleDate: nil))
+            } else if ActivityAuthorizationInfo().areActivitiesEnabled {
+                // Requests only succeed from the foreground; a track change
+                // in the background updates the existing activity instead.
+                _ = try? Activity.request(
+                    attributes: NowPlayingActivityAttributes(),
+                    content: ActivityContent(state: state, staleDate: nil),
+                    pushType: nil)
+            }
+        }
+    }
+
+    private func endLiveActivity() {
+        liveActivityState = nil
+        liveActivityArtworkFileName = nil
+        guard #available(iOS 16.2, *) else { return }
+        Task {
+            for activity in Activity<NowPlayingActivityAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
+    /// The widget cannot fetch remote images and the state payload is capped
+    /// at 4 KB, so the cover travels as a small JPEG in the App Group.
+    private func writeLiveActivityArtwork(_ image: PlatformImage, track: Track, duration: TimeInterval) {
+        guard let container = NowPlayingActivityShared.containerURL else { return }
+        let name = "nowplaying-artwork-\(track.id).jpg"
+        let target = CGSize(width: 200, height: 200)
+        let renderer = UIGraphicsImageRenderer(size: target)
+        let resized = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        guard let data = resized.jpegData(compressionQuality: 0.8) else { return }
+        do {
+            try data.write(to: container.appendingPathComponent(name), options: .atomic)
+        } catch {
+            return
+        }
+        liveActivityArtworkFileName = name
+        // Only refresh if this track is still the one playing.
+        guard player?.currentTrack?.id == track.id, let last = liveActivityState else { return }
+        pushLiveActivity(title: track.name, artist: track.artistNames, album: track.album.name,
+                         isPlaying: last.isPlaying, elapsed: last.elapsed, duration: duration, force: true)
+    }
+    #endif
 }

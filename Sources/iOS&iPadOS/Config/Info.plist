@@ -6,6 +6,8 @@
     <string>$(CODA_APP_NAME)</string>
     <key>CFBundleName</key>
     <string>$(CODA_APP_NAME)</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <!-- The share sheet's 存储图像 for the listening report card. -->
