@@ -390,9 +390,21 @@ extension View {
         #endif
     }
 
+    @ViewBuilder
     func appDestinations() -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            appNavigationBarBackground()
+                .modifier(DestinationsModifier())
+                .toolbar(.hidden, for: .navigationBar)
+        } else {
+            appNavigationBarBackground()
+                .modifier(DestinationsModifier())
+        }
+        #else
         appNavigationBarBackground()
             .modifier(DestinationsModifier())
+        #endif
     }
 }
 
