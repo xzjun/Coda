@@ -166,7 +166,7 @@ private struct NowPlayingWidgetView: View {
     @ViewBuilder
     private func artworkView(_ image: UIImage) -> some View {
         if #available(iOS 18.0, *) {
-            Image(uiImage: image).resizable().scaledToFill().widgetAccentedRenderingMode(.fullColor)
+            Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
         } else {
             Image(uiImage: image).resizable().scaledToFill()
         }
