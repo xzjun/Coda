@@ -174,9 +174,9 @@ private struct NowPlayingWidgetView: View {
             ZStack {
                 if let artwork {
                     Image(uiImage: artwork)
+                        .fullColorArtwork()
                         .resizable()
                         .scaledToFill()
-                        .fullColorArtwork()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .blur(radius: family == .systemMedium ? 28 : 0)
                         .scaleEffect(family == .systemMedium ? 1.25 : 1)
@@ -319,9 +319,9 @@ private struct NowPlayingWidgetView: View {
         Group {
             if let artwork {
                 Image(uiImage: artwork)
+                    .fullColorArtwork()
                     .resizable()
                     .scaledToFill()
-                    .fullColorArtwork()
             } else {
                 ZStack {
                     Color.white.opacity(0.18)
@@ -454,8 +454,7 @@ private extension Image {
     /// Transparent/tinted widget rendering (iOS 18 accented, iOS 26 clear)
     /// otherwise flattens artwork into a white silhouette block; album
     /// covers should always stay full colour.
-    @ViewBuilder
-    func fullColorArtwork() -> some View {
+    func fullColorArtwork() -> Image {
         if #available(iOS 18.0, *) {
             widgetAccentedRenderingMode(.fullColor)
         } else {
