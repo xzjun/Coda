@@ -362,7 +362,9 @@ private struct NowPlayingWidgetView: View {
     private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
                        rowCount: Int, compact: Bool) -> some View {
         let headerCover: CGFloat = compact ? 56 : 64
-        VStack(alignment: .leading, spacing: 0) {
+        // Explicit return: with the `let` above, the body is no longer a
+        // single expression, so implicit return can't infer `some View`.
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 artworkCard(size: headerCover)
                 VStack(alignment: .leading, spacing: 2) {
@@ -443,8 +445,13 @@ private struct NowPlayingWidgetView: View {
                             rowCount: Int, compact: Bool) -> some View {
         // History can repeat a song; duplicate ForEach IDs are a SwiftUI
         // runtime fault, so dedupe by trackID before taking the rows.
-        var seen = Set<Int>()
-        let rows = (snapshot.recent ?? []).filter { seen.insert($0.trackID).inserted }
+        // (No mutated captured var — that doesn't belong in a ViewBuilder.)
+        let all = snapshot.recent ?? []
+        let rows = all.enumerated()
+            .filter { index, item in
+                all.firstIndex(where: { $0.trackID == item.trackID }) == index
+            }
+            .map(\.element)
         if rows.isEmpty {
             Text("暂无最近播放")
                 .font(.system(size: 13))
