@@ -7,23 +7,13 @@ import WidgetKit
 /// snapshot the app writes on every Now Playing push (see NowPlayingManager).
 struct NowPlayingWidget: Widget {
     var body: some WidgetConfiguration {
-        // Full-bleed artwork: system content margins would inset the
-        // background and leave a rim around the cover, so opt out and
-        // pad the content ourselves (contentPadding in the view).
-        if #available(iOS 17.0, *) {
-            configuration.contentMarginsDisabled()
-        } else {
-            configuration
-        }
-    }
-
-    private var configuration: some WidgetConfiguration {
         StaticConfiguration(kind: "NowPlayingWidget", provider: Provider()) { entry in
             NowPlayingWidgetView(entry: entry)
         }
         .configurationDisplayName("正在播放")
         .description("显示当前歌曲封面、歌名、歌手和歌词")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 
     struct Entry: TimelineEntry {
