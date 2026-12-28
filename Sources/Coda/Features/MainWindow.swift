@@ -549,7 +549,7 @@ struct MainWindow: View {
                     .onSubmit { openShortcut(.tab(.find)) }
             }
             .padding(.horizontal, 16)
-            .frame(height: 46)
+            .frame(height: 40)
             .background(Color.primary.opacity(0.08), in: Capsule())
             ScopeGlassCapsule(showsBackground: true, selectedTab: selectedTab) { openShortcut(.tab($0)) }
         }
@@ -1487,7 +1487,7 @@ struct ScopeGlassCapsule: View {
 
     private var items: [GlassTabBar.Item] { IOSTab.barItems.filter { $0.tab != .find } }
     private let segmentWidth: CGFloat = 64
-    private let height: CGFloat = 34
+    private let height: CGFloat = 40
 
     var body: some View {
         let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? -1
