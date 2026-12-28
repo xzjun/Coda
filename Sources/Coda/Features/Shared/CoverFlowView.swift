@@ -112,6 +112,12 @@ struct CoverFlowView: View {
     @State private var motion = CoverFlowMotion()
     @State private var dragOrigin: CGFloat?
     @State private var isPlaced = false
+    /// Last time the user browsed by hand; playback does not yank the row
+    /// away from them right after.
+    @State private var lastManualBrowse: Date?
+    @State private var followTask: Task<Void, Never>?
+    /// The track last seen, so merely opening the row does not glide it.
+    @State private var lastSeenTrackID: Int??
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -157,6 +163,10 @@ struct CoverFlowView: View {
             }
         }
         .onChange(of: items) { _ in place() }
+        .onReceive(PlayerService.shared.$currentTrack) { track in
+            followPlayback(track)
+        }
+        .onDisappear { followTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityAdjustableAction { direction in
             move(to: motion.target.rounded() + (direction == .increment ? 1 : -1))
@@ -213,6 +223,7 @@ struct CoverFlowView: View {
     }
 
     private func tap(_ index: Int) {
+        lastManualBrowse = Date()
         guard items.indices.contains(index) else { return }
         if abs(motion.presented - CGFloat(index)) < 0.5 { onOpen(items[index]) } else { move(to: CGFloat(index)) }
     }
@@ -221,12 +232,14 @@ struct CoverFlowView: View {
         DragGesture(minimumDistance: 6)
             .updating($isTouching) { _, touching, _ in touching = true }
             .onChanged { value in
+                lastManualBrowse = Date()
                 let origin = dragOrigin ?? motion.presented
                 if dragOrigin == nil { motion.prepareFeedback() }
                 dragOrigin = origin
                 follow(origin - value.translation.width / geometry.dragStep)
             }
             .onEnded { value in
+                lastManualBrowse = Date()
                 dragOrigin = nil
                 // SwiftUI predicts a quarter second ahead of the release.
                 settle(velocity: -(value.predictedEndTranslation.width - value.translation.width) / geometry.dragStep / 0.25)
@@ -245,7 +258,7 @@ struct CoverFlowView: View {
         publish(target)
     }
 
-    private func scroll(by delta: CGFloat) { follow(motion.presented - delta) }
+    private func scroll(by delta: CGFloat) { lastManualBrowse = Date(); follow(motion.presented - delta) }
 
     /// Coasts to the cover the release speed reaches.
     private func settle(velocity: CGFloat) {
@@ -253,7 +266,8 @@ struct CoverFlowView: View {
         move(to: (from + velocity * 0.22).rounded(), velocity: velocity)
     }
 
-    private func move(to target: CGFloat, velocity: CGFloat = 0) {
+    private func move(to target: CGFloat, velocity: CGFloat = 0, manual: Bool = true) {
+        if manual { lastManualBrowse = Date() }
         let target = min(lastIndex, max(0, target))
         let from = motion.presented
         motion.target = target
@@ -269,6 +283,34 @@ struct CoverFlowView: View {
         let initial = max(-frequency, min(frequency, Double(velocity / distance)))
         withAnimation(.interpolatingSpring(mass: 1, stiffness: frequency * frequency, damping: 2 * frequency, initialVelocity: initial)) {
             position = target
+        }
+    }
+
+    /// The row follows playback: when the track changes and this row holds
+    /// that song, glide to its cover. A hand on the row, or browsing within
+    /// the last ten seconds, defers the glide instead of fighting the user;
+    /// it still lands once they have left the row alone, if that song is
+    /// still the one playing.
+    private func followPlayback(_ track: Track?) {
+        let previous = lastSeenTrackID
+        lastSeenTrackID = track?.id
+        followTask?.cancel()
+        guard previous != nil, previous! != track?.id, isPlaced, let track,
+              items.contains(where: { $0.target == .track(track.id) }) else { return }
+        followTask = Task { @MainActor in
+            while !Task.isCancelled {
+                let quietFor = lastManualBrowse.map { Date().timeIntervalSince($0) } ?? .infinity
+                if dragOrigin == nil, !isTouching, quietFor >= 10 { break }
+                let wait = dragOrigin != nil || isTouching ? 0.5 : max(0.1, 10 - quietFor)
+                try? await Task.sleep(for: .seconds(wait))
+            }
+            guard !Task.isCancelled, PlayerService.shared.currentTrack?.id == track.id else { return }
+            // Repeated songs: the copy nearest where the row rests.
+            let matches = items.indices.filter { items[$0].target == .track(track.id) }
+            guard let index = matches.min(by: {
+                abs(CGFloat($0) - motion.target) < abs(CGFloat($1) - motion.target)
+            }), abs(motion.target - CGFloat(index)) > 0.5 else { return }
+            move(to: CGFloat(index), manual: false)
         }
     }
 
