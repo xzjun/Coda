@@ -22,10 +22,38 @@ enum NowPlayingActivityShared {
     /// granted, recorded under `ALTAppGroups` in Info.plist. Re-signing
     /// rewrites the group id (usually by appending the team id), so the
     /// entitled/derived names below no longer resolve and the widget
-    /// stays on idle. The tool writes this key into both the app and
-    /// each appex, so both sides read the same list.
+    /// stays on idle.
+    ///
+    /// Some tools write the key only into the host app, not into each
+    /// appex — and in the extension `Bundle.main` is the appex itself,
+    /// so reading only our own Info.plist finds nothing there. Walk up
+    /// from the appex (`…/Coda.app/PlugIns/CodaWidgets.appex`) to the
+    /// host `.app` and read its Info.plist too. The host list comes
+    /// first: in the app the host is itself, so both sides try the
+    /// same groups in the same order and land in the same container.
     static var resignedAppGroups: [String] {
-        switch Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") {
+        var seen = Set<String>()
+        return (appGroups(in: hostAppBundle) + appGroups(in: Bundle.main))
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    /// The `.app` bundle containing this code: `Bundle.main` in the
+    /// app, the ancestor `.app` of the appex in the extension.
+    private static var hostAppBundle: Bundle? {
+        var url = Bundle.main.bundleURL
+        for _ in 0..<4 {
+            if url.pathExtension == "app" {
+                return Bundle(url: url)
+            }
+            let parent = url.deletingLastPathComponent()
+            if parent == url { break }
+            url = parent
+        }
+        return nil
+    }
+
+    private static func appGroups(in bundle: Bundle?) -> [String] {
+        switch bundle?.object(forInfoDictionaryKey: "ALTAppGroups") {
         case let groups as [String]:
             return groups
         case let group as String:
@@ -37,22 +65,52 @@ enum NowPlayingActivityShared {
         }
     }
 
-    static var containerURL: URL? {
-        // Order: groups the resigning tool granted (ALTAppGroups), then
-        // the entitled group.com.xzjun.coda, then the bundle-derived one.
-        // App and extension try the same list so they land in the same
-        // container.
+    /// Every group id tried, in order: groups the resigning tool
+    /// granted (ALTAppGroups), then the entitled group.com.xzjun.coda,
+    /// then the bundle-derived one.
+    static var candidateAppGroups: [String] {
         var seen = Set<String>()
-        let candidates = (resignedAppGroups
+        return (resignedAppGroups
             + ["group.com.xzjun.coda", appGroupIdentifier])
             .filter { !$0.isEmpty && seen.insert($0).inserted }
-        for id in candidates {
+    }
+
+    /// First candidate group whose container actually resolves, with
+    /// its URL. The id travels in the snapshot (`appGroup`) so a
+    /// mismatch between where the app wrote and where the widget
+    /// reads is visible instead of silent.
+    static var resolvedContainer: (identifier: String, url: URL)? {
+        for id in candidateAppGroups {
             if let url = FileManager.default
                 .containerURL(forSecurityApplicationGroupIdentifier: id) {
-                return url
+                return (id, url)
             }
         }
         return nil
+    }
+
+    static var containerURL: URL? { resolvedContainer?.url }
+
+    static var resolvedAppGroupIdentifier: String? {
+        resolvedContainer?.identifier
+    }
+
+    /// One-line diagnosis for the widget's idle state: which group
+    /// resolved (or that none did) and what ALTAppGroups said, so a
+    /// screenshot of the stuck widget identifies the broken link.
+    static var diagnosticDescription: String {
+        let alt = resignedAppGroups.isEmpty
+            ? "ALT 无"
+            : "ALT " + resignedAppGroups.joined(separator: ",")
+        guard let resolved = resolvedContainer else {
+            return "诊断 无容器 · \(alt)"
+        }
+        let hasSnapshot = FileManager.default.fileExists(
+            atPath: resolved.url
+                .appendingPathComponent("nowplaying-widget.json").path)
+        return "诊断 \(resolved.identifier)"
+            + (hasSnapshot ? " · 有快照" : " · 无快照")
+            + " · \(alt)"
     }
 
     /// Home-screen widget snapshot, written by the app on every
@@ -85,6 +143,11 @@ enum NowPlayingActivityShared {
         /// capsule ("320k", "FLAC", "Hi-Res"…), nil when the stream's
         /// quality is unknown. Optional so older snapshots still decode.
         var quality: String?
+        /// App Group the app resolved when writing this snapshot.
+        /// Diagnostic only: if the widget reads a snapshot whose group
+        /// differs from its own resolved group, the two sides are not
+        /// sharing a container. Optional so older snapshots decode.
+        var appGroup: String?
     }
 
     static var widgetSnapshotURL: URL? {

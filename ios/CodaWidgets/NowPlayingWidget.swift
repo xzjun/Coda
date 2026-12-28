@@ -23,6 +23,9 @@ struct NowPlayingWidget: Widget {
         /// plus the following line shown dimmed underneath.
         var lyricLine: String?
         var nextLyricLine: String?
+        /// App Group diagnosis shown under 暂无播放 when no snapshot
+        /// could be read (see `diagnosticDescription`).
+        var diagnostic: String?
     }
 
     struct Provider: TimelineProvider {
@@ -35,7 +38,10 @@ struct NowPlayingWidget: Widget {
             let snapshot = NowPlayingActivityShared.readWidgetSnapshot()
             let lyric = Self.lyric(at: now, in: snapshot)
             completion(Entry(date: now, snapshot: snapshot,
-                             lyricLine: lyric.current, nextLyricLine: lyric.next))
+                             lyricLine: lyric.current, nextLyricLine: lyric.next,
+                             diagnostic: snapshot == nil
+                                 ? NowPlayingActivityShared.diagnosticDescription
+                                 : nil))
         }
 
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
@@ -43,8 +49,11 @@ struct NowPlayingWidget: Widget {
             guard var snapshot = NowPlayingActivityShared.readWidgetSnapshot() else {
                 // The app reloads timelines on track/play-state changes; the
                 // hourly refresh is only a safety net.
-                completion(Timeline(entries: [Entry(date: now, snapshot: nil)],
-                                    policy: .after(now.addingTimeInterval(3600))))
+                completion(Timeline(
+                    entries: [Entry(
+                        date: now, snapshot: nil,
+                        diagnostic: NowPlayingActivityShared.diagnosticDescription)],
+                    policy: .after(now.addingTimeInterval(3600))))
                 return
             }
             // Entries carry the snapshot for display; strip the lyric lines
@@ -407,6 +416,7 @@ private struct NowPlayingWidgetView: View {
                 .foregroundStyle(.white.opacity(0.78))
                 .lineLimit(1)
                 .padding(.top, 2)
+            diagnosticText
         }
         .padding(contentPadding)
     }
@@ -424,10 +434,25 @@ private struct NowPlayingWidgetView: View {
                 Text("点开选一首歌开始听")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.62))
+                diagnosticText
             }
             Spacer(minLength: 0)
         }
         .padding(contentPadding)
+    }
+
+    /// Tiny group diagnosis under the idle text; only present when
+    /// the timeline provider could not read a snapshot.
+    @ViewBuilder
+    private var diagnosticText: some View {
+        if let diagnostic = entry.diagnostic {
+            Text(diagnostic)
+                .font(.system(size: 9))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .padding(.top, 4)
+        }
     }
 
     private func noteBadge(size: CGFloat) -> some View {

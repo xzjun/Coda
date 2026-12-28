@@ -379,7 +379,8 @@ final class NowPlayingManager {
             title: title, artist: artist, album: album, isPlaying: isPlaying,
             artworkFileName: widgetArtworkFileName, updatedAt: updatedAt,
             elapsed: elapsed, duration: duration > 0 ? duration : nil,
-            lyricLines: lyricLines, quality: quality)
+            lyricLines: lyricLines, quality: quality,
+            appGroup: NowPlayingActivityShared.resolvedAppGroupIdentifier)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
