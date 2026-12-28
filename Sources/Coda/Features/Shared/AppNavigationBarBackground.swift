@@ -73,6 +73,7 @@ struct AppTabRootTitleHeader: View {
     /// Space the page already puts between the title and the next row.
     var pageGapBelow: CGFloat = 0
     @Environment(\.appTabRootTitle) private var title
+    @Environment(\.sidebarExpanded) private var sidebarExpanded
     private var phoneLayout = PhonePageLayout()
 
     init(pageGapBelow: CGFloat = 0) {
@@ -85,7 +86,7 @@ struct AppTabRootTitleHeader: View {
     static let gapBelow: CGFloat = 12
 
     var body: some View {
-        if let title {
+        if let title, !sidebarExpanded {
             Text(title)
                 .font(Theme.Typography.pageTitle)
                 .lineLimit(1)
@@ -105,6 +106,7 @@ struct AppTabRootTitleHeader: View {
 private struct AppTabRootTitleLift: ViewModifier {
     let pageTopPadding: CGFloat
     @Environment(\.appTabRootTitle) private var title
+    @Environment(\.sidebarExpanded) private var sidebarExpanded
 
     func body(content: Content) -> some View {
         content.padding(.top, title == nil ? 0 : -(AppTabRootTitleHeader.barOverlap + pageTopPadding))
