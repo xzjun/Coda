@@ -13,7 +13,6 @@ struct NowPlayingWidget: Widget {
         .configurationDisplayName("正在播放")
         .description("显示当前歌曲封面、歌名、歌手和歌词")
         .supportedFamilies([.systemSmall, .systemMedium])
-        .contentMarginsDisabled()
     }
 
     struct Entry: TimelineEntry {
@@ -166,9 +165,9 @@ private struct NowPlayingWidgetView: View {
 
     private var snapshot: NowPlayingActivityShared.WidgetSnapshot? { entry.snapshot }
 
-    /// Content margins are disabled (see configuration) so the cover
-    /// bleeds to the widget corners; inset text/controls ourselves.
-    private var contentPadding: CGFloat { 16 }
+    /// System content margins are in effect (diagnostic build), so
+    /// the system already insets content; no extra padding of our own.
+    private var contentPadding: CGFloat { 0 }
 
     var body: some View {
         Group {
@@ -185,7 +184,7 @@ private struct NowPlayingWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .widgetContainerBackground { background }
+        .background { background }
     }
 
     private func artworkView(_ image: UIImage) -> some View {
@@ -472,21 +471,5 @@ private struct NowPlayingWidgetView: View {
                     .strokeBorder(.white.opacity(0.30), lineWidth: 0.5)
             )
             .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-    }
-}
-
-private extension View {
-    /// Widget background that fills the whole widget including the
-    /// system content-margin area. Plain `.background` only covers the
-    /// inset content frame, leaving a black rim on iOS 17+.
-    @ViewBuilder
-    func widgetContainerBackground<Background: View>(
-        @ViewBuilder _ background: () -> Background
-    ) -> some View {
-        if #available(iOS 17.0, *) {
-            containerBackground(for: .widget) { background() }
-        } else {
-            self.background { background() }
-        }
     }
 }
