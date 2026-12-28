@@ -230,11 +230,9 @@ private struct NowPlayingWidgetView: View {
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 .padding(.top, 2)
             Spacer(minLength: 0)
-            controls(snapshot, buttonSize: 26)
-                .frame(maxWidth: .infinity)
-            Spacer(minLength: 0)
         }
         .padding(14)
+        .overlay { controls(snapshot, buttonSize: 26) }
     }
 
     private func medium(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
@@ -248,6 +246,8 @@ private struct NowPlayingWidgetView: View {
                     // (title/artist/lyric/controls) fits the medium height.
                     .lineLimit(entry.lyricLine == nil ? 2 : 1)
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                    // Keep a long title clear of the quality capsule.
+                    .padding(.trailing, snapshot.quality == nil ? 0 : 72)
                 Text(snapshot.artist)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.85))
@@ -281,7 +281,36 @@ private struct NowPlayingWidgetView: View {
             }
             Spacer(minLength: 0)
         }
+        .overlay(alignment: .topTrailing) {
+            if let quality = snapshot.quality {
+                qualityCapsule(quality)
+            }
+        }
         .padding(14)
+    }
+
+    /// Served-quality capsule in the medium widget's top-right corner,
+    /// styled like the in-app quality badge. Display only: taps fall
+    /// through to the widget's open-app behaviour.
+    private func qualityCapsule(_ quality: String) -> some View {
+        HStack(spacing: 4) {
+            if ["FLAC", "Hi-Res"].contains(quality)
+                || quality.hasSuffix("臻音") || quality.hasSuffix("全景声")
+                || quality.hasSuffix("母带") {
+                Image(systemName: "waveform")
+                    .font(.system(size: 9, weight: .semibold))
+            }
+            Text(quality)
+                .lineLimit(1)
+        }
+        .font(.system(size: 10.5, weight: .medium))
+        .foregroundStyle(.white.opacity(0.85))
+        .padding(.horizontal, 7)
+        .frame(height: 21)
+        .background(Capsule().fill(.white.opacity(0.16)))
+        .overlay { Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 0.75) }
+        .fixedSize(horizontal: true, vertical: false)
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder

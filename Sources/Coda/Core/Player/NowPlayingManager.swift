@@ -34,6 +34,9 @@ final class NowPlayingManager {
     /// so interim/final lyric loads with identical lines don't each burn a
     /// timeline reload.
     private var widgetLyricSignature: String?
+    /// Quality label last written into the widget snapshot (with its track
+    /// title), so quality updates only reload the timeline on real changes.
+    private var widgetQualitySignature: String?
     #endif
 
     private init() {}
@@ -159,6 +162,19 @@ final class NowPlayingManager {
                 guard let self, lyrics != nil else { return }
                 self.refreshWidgetSnapshotFromPlayer()
             }
+            .store(in: &playbackStateCancellables)
+
+        // The served quality often resolves after the track-change
+        // snapshot (and changes again on a quality switch), so rewrite
+        // the snapshot when it lands; the signature check inside keeps
+        // duplicate values from burning timeline reloads.
+        player.$servedQuality
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.refreshWidgetSnapshotForQualityChange() }
+            .store(in: &playbackStateCancellables)
+        player.$externalQualityTitle
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.refreshWidgetSnapshotForQualityChange() }
             .store(in: &playbackStateCancellables)
         #endif
     }
@@ -304,6 +320,7 @@ final class NowPlayingManager {
         liveActivityState = nil
         liveActivityArtworkFileName = nil
         widgetLyricSignature = nil
+        widgetQualitySignature = nil
         if let url = NowPlayingActivityShared.widgetSnapshotURL {
             try? FileManager.default.removeItem(at: url)
         }
@@ -327,6 +344,42 @@ final class NowPlayingManager {
         let signature = lines.isEmpty || parsed.isInstrumental ? nil
             : "\(track.name)|\(lines.count)|\(max((lines.first?.time ?? 0) - shift, 0))|\(max((lines.last?.time ?? 0) - shift, 0))|\(lines.first?.text ?? "")"
         guard signature != widgetLyricSignature else { return }
+        writeWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
+                            isPlaying: player.isPlaying, elapsed: player.livePlaybackTime,
+                            duration: player.duration, updatedAt: Date())
+    }
+
+    /// Short label for the widget's quality capsule, from the same served
+    /// tier the in-app badge reads (`servedQuality`), named the way the
+    /// tiers are spoken of (128k/192k/320k/FLAC/Hi-Res). Falls back to a
+    /// third-party stream's reported title head ("无损" from
+    /// "无损 · 937 kbps") when no tier was reported.
+    private var widgetQualityLabel: String? {
+        guard let player else { return nil }
+        if let raw = player.servedQuality, let quality = AudioQuality(rawValue: raw) {
+            switch quality {
+            case .standard: return "128k"
+            case .higher: return "192k"
+            case .exhigh: return "320k"
+            case .lossless: return "FLAC"
+            case .hires: return "Hi-Res"
+            case .jyeffect, .sky, .jymaster: return quality.displayName
+            }
+        }
+        if let title = player.externalQualityTitle?
+            .components(separatedBy: "·").first?
+            .trimmingCharacters(in: .whitespaces), !title.isEmpty {
+            return title
+        }
+        return nil
+    }
+
+    /// Rewrites the widget snapshot when the served quality lands or
+    /// changes after the track-change snapshot was written.
+    private func refreshWidgetSnapshotForQualityChange() {
+        guard let player, let track = player.currentTrack else { return }
+        let signature = widgetQualityLabel.map { "\(track.name)|\($0)" }
+        guard signature != widgetQualitySignature else { return }
         writeWidgetSnapshot(title: track.name, artist: track.artistNames, album: track.album.name,
                             isPlaying: player.isPlaying, elapsed: player.livePlaybackTime,
                             duration: player.duration, updatedAt: Date())
@@ -357,11 +410,15 @@ final class NowPlayingManager {
             "\(title)|\($0.count)|\($0.first?.time ?? 0)|\($0.last?.time ?? 0)|\($0.first?.text ?? "")"
         }
         widgetLyricSignature = signature
+        // Same ownership guard as the lyrics: only label the snapshot
+        // with the quality of the track it describes.
+        let quality = player?.currentTrack?.name == title ? widgetQualityLabel : nil
+        widgetQualitySignature = quality.map { "\(title)|\($0)" }
         let snapshot = NowPlayingActivityShared.WidgetSnapshot(
             title: title, artist: artist, album: album, isPlaying: isPlaying,
             artworkFileName: liveActivityArtworkFileName, updatedAt: updatedAt,
             elapsed: elapsed, duration: duration > 0 ? duration : nil,
-            lyricLines: lyricLines)
+            lyricLines: lyricLines, quality: quality)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: .atomic)
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")

@@ -65,6 +65,10 @@ enum NowPlayingActivityShared {
         /// lyric rolls line by line without the app reloading the timeline
         /// on every line (which WidgetKit would throttle).
         var lyricLines: [LyricLine]?
+        /// Short served-quality label for the medium widget's corner
+        /// capsule ("320k", "FLAC", "Hi-Res"…), nil when the stream's
+        /// quality is unknown. Optional so older snapshots still decode.
+        var quality: String?
     }
 
     static var widgetSnapshotURL: URL? {
