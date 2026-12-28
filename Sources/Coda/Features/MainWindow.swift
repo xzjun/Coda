@@ -1477,6 +1477,25 @@ private struct ScopeGlassCapsule: View {
                         .onTapGesture { onSelect(item.tab) }
                 }
             }
+            // Magnified copy of the labels, visible only inside the glass
+            // pill, so the text refracts as the pill slides over it.
+            HStack(spacing: 0) {
+                ForEach(items, id: \.tab) { item in
+                    Text(item.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                        .lineLimit(1)
+                        .scaleEffect(dragging ? 1.35 : 1.15)
+                        .frame(width: segmentWidth, height: height)
+                }
+            }
+            .frame(width: totalWidth, height: height, alignment: .leading)
+            .mask(alignment: .leading) {
+                Capsule()
+                    .frame(width: segmentWidth + 12, height: height + 10)
+                    .offset(x: pillX - 6)
+            }
+            .allowsHitTesting(false)
         }
         .frame(width: totalWidth, height: height)
         .background(Color.primary.opacity(0.06), in: Capsule())
