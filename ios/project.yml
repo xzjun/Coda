@@ -17,6 +17,9 @@ targets:
     platform: iOS
     sources:
       - path: "../Sources/iOS&iPadOS/CodaIOSApp.swift"
+      # Widget playback intents: compiled into the app (AudioPlaybackIntent
+      # performs here) and into CodaWidgets (Button(intent:) needs the types).
+      - path: "../Sources/iOS&iPadOS/PlaybackControlIntents.swift"
       - path: CodaIOS/Assets.xcassets
         buildPhase: resources
       - path: ../ThirdPartyNotices
@@ -55,6 +58,7 @@ targets:
       - path: CodaWidgets/CodaWidgetsBundle.swift
       - path: CodaWidgets/NowPlayingLiveActivity.swift
       - path: CodaWidgets/NowPlayingWidget.swift
+      - path: ../Sources/iOS&iPadOS/PlaybackControlIntents.swift
       # Shared ActivityAttributes, compiled into both the app (via CodaCore)
       # and this extension; ActivityKit matches the copies by type name.
       - path: ../Sources/Coda/Core/Player/NowPlayingActivityAttributes.swift

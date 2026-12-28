@@ -136,6 +136,9 @@ private struct NowPlayingWidgetView: View {
                 .lineLimit(1)
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 .padding(.top, 2)
+            controls(snapshot, buttonSize: 34)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
         }
         .padding(14)
     }
@@ -166,6 +169,8 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.62))
                     .padding(.top, 2)
                 }
+                controls(snapshot, buttonSize: 38)
+                    .padding(.top, 8)
             }
             Spacer(minLength: 0)
         }
@@ -195,6 +200,38 @@ private struct NowPlayingWidgetView: View {
                 .strokeBorder(.white.opacity(0.25), lineWidth: 0.5)
         )
         .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+    }
+
+    /// 上一曲 / 播放暂停 / 下一曲. Interactive buttons need iOS 17;
+    /// on 16.2 the widget stays display-only.
+    @ViewBuilder
+    private func controls(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
+                          buttonSize: CGFloat) -> some View {
+        if #available(iOS 17.0, *) {
+            HStack(spacing: 14) {
+                Button(intent: PreviousTrackIntent()) {
+                    controlLabel("backward.fill", size: buttonSize)
+                }
+                Button(intent: TogglePlaybackIntent()) {
+                    controlLabel(snapshot.isPlaying ? "pause.fill" : "play.fill",
+                                 size: buttonSize + 6)
+                }
+                Button(intent: NextTrackIntent()) {
+                    controlLabel("forward.fill", size: buttonSize)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func controlLabel(_ systemName: String, size: CGFloat) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(.white.opacity(0.22), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.28), lineWidth: 0.5))
+            .contentShape(Circle())
     }
 
     private func statusPill(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
