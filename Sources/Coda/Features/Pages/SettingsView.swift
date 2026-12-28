@@ -347,7 +347,7 @@ struct SettingsDrawerView: View {
                             .font(.system(size: 12))
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 18)
+                    .padding(.top, 36)
                     .padding(.bottom, -14)
                     NavigationStack(path: $path) {
                         SettingsView()
