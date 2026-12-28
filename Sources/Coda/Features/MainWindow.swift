@@ -1475,7 +1475,7 @@ private struct ScopeGlassCapsule: View {
             Group {
                 if dragging {
                     Color.clear
-                        .compatGlass(interactive: true, in: Capsule())
+                        .modifier(ClearGlassLens())
                 } else {
                     Capsule().fill(Color.primary.opacity(0.16))
                 }
@@ -1632,3 +1632,21 @@ extension View {
     }
 }
 #endif
+
+
+/// Clear liquid-glass lens (Apple's dragging tab pill), not regular glass:
+/// regular glass on a light bar renders as an opaque white disc.
+private struct ClearGlassLens: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content.glassEffect(.clear.interactive(), in: Capsule())
+        } else {
+            content.background(.ultraThinMaterial, in: Capsule())
+        }
+        #else
+        content.background(.ultraThinMaterial, in: Capsule())
+        #endif
+    }
+}
