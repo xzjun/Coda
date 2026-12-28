@@ -300,7 +300,7 @@ struct CoverFlowView: View {
         followTask = Task { @MainActor in
             while !Task.isCancelled {
                 let quietFor = lastManualBrowse.map { Date().timeIntervalSince($0) } ?? .infinity
-                if dragOrigin == nil, !isTouching, quietFor >= 10 { break }
+                if dragOrigin == nil, !isTouching { break }
                 let wait = dragOrigin != nil || isTouching ? 0.5 : max(0.1, 10 - quietFor)
                 try? await Task.sleep(for: .seconds(wait))
             }
