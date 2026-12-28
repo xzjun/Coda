@@ -470,16 +470,16 @@ struct MainWindow: View {
             }
             .preference(key: AppPageBackgroundKey.self, value: legacyPageBackground)
         } else {
-            // Native design: system TabView, sidebar-adaptable. iPad gets the
-            // floating top tab bar with the liquid-glass dragging lens and
-            // the expandable sidebar from the OS itself.
-            ZStack(alignment: .bottom) {
-                nativeIPadTabView(size: size)
+            let topInset: CGFloat = 8
+            ZStack {
+                browsingStage(size: size, topTitleInset: safeAreaInsets.top + topInset,
+                              bottomCoverFlowInset: wideBottomChromeHeight + safeAreaInsets.bottom)
                 if !compactWindowLayout {
-                    wideBottomBar(bottomInset: LandscapeChromeBar.bottomInset)
-                        .padding(.bottom, LandscapeChromeBar.bottomInset)
+                    wideFloatingOverlays(topInset: topInset, leadingInset: 20, trailingInset: 20,
+                                         bottomInset: LandscapeChromeBar.bottomInset)
                 } else {
                     compactBottomChrome
+                        .frame(maxHeight: .infinity, alignment: .bottom)
                         .zIndex(1)
                 }
             }
