@@ -105,6 +105,42 @@ final class PhoneFlowCenter: ObservableObject {
     var focus: [CoverFlowOverlay.Page: String] = [:]
     private var order: [Destination] = []
     private var cards: [Destination: [CoverFlowItem]] = [:]
+    /// Album rows for the playing song: the whole album, in album order,
+    /// so the covers beside the centered one are its album mates.
+    @Published private(set) var albumRows: [Int: PhoneFlowSongs] = [:]
+    /// Albums that would not load; their row falls back to the page's songs.
+    @Published private(set) var failedAlbumRows: Set<Int> = []
+    private var albumRowOrder: [Int] = []
+
+    func loadAlbumRow(id: Int, current: Track) async {
+        guard albumRows[id] == nil, !failedAlbumRows.contains(id) else { return }
+        do {
+            let response = try await MusicLibrary.album(id: id)
+            var tracks = response.songs
+            // The playing copy must be in its own row, even when the album
+            // lists another platform's version of the song.
+            if !tracks.contains(where: { $0.id == current.id }) {
+                if let same = tracks.firstIndex(where: { $0.name == current.name }) {
+                    tracks[same] = current
+                } else if current.trackNo > 0 {
+                    tracks.insert(current, at: min(current.trackNo - 1, tracks.count))
+                } else {
+                    tracks.insert(current, at: 0)
+                }
+            }
+            albumRowOrder.removeAll { $0 == id }
+            albumRowOrder.append(id)
+            while albumRowOrder.count > 8 {
+                albumRows[albumRowOrder.removeFirst()] = nil
+            }
+            albumRows[id] = PhoneFlowSongs(title: response.album.name, tracks: tracks,
+                                           isLoading: false, cover: response.album.picUrl,
+                                           source: .album(id),
+                                           context: .album(id: id, name: response.album.name))
+        } catch {
+            failedAlbumRows.insert(id)
+        }
+    }
 
     /// Laid out once per list, so turning a long one stays smooth.
     func cards(of destination: Destination) -> [CoverFlowItem] {
@@ -211,6 +247,7 @@ struct CoverFlowOverlay: View {
     var bottomInset: CGFloat = LandscapeChromeBar.height + LandscapeChromeBar.bottomInset
 
     @ObservedObject private var center = PhoneFlowCenter.shared
+    @ObservedObject private var player = PlayerService.shared
     @ObservedObject private var collectionsPage = CollectionsPage.shared
     @ObservedObject private var collections = AggregateCollections.shared
     @ObservedObject private var mode = AggregateMode.shared
@@ -279,6 +316,11 @@ struct CoverFlowOverlay: View {
             settle(on: page)
             enter()
         }
+        .task(id: currentAlbumID) {
+            if let id = currentAlbumID, let track = player.currentTrack {
+                await center.loadAlbumRow(id: id, current: track)
+            }
+        }
         .onChange(of: page) { next in
             // During a turn this is the page it leads to; its row mounts behind the turning cover.
             if isTurning { mount(next) } else { settle(on: next) }
@@ -335,7 +377,7 @@ struct CoverFlowOverlay: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .id(displayed)
+            .id("\(displayed)|\(albumRowKey)")
             .transition(.opacity)
             // iOS 16 gives touches to the hosted view's container even when the view declines
             // them; the row below ignores its own while it turns.
@@ -678,8 +720,58 @@ struct CoverFlowOverlay: View {
                           target: .playlist(entry.playlist.id, name: entry.playlist.name))
         }
         case .albums: return collectionsPage.tab == .albums ? collectionsPage.flowItems(collections.albums) : []
-        case .songs(let destination): return center.cards(of: destination)
+        case .songs(let destination):
+            if let albumSongs { return CoverFlowItem.songs(albumSongs) }
+            if albumRowLoading, let track = player.currentTrack {
+                return CoverFlowItem.songs(PhoneFlowSongs(title: track.album.name, tracks: [track],
+                                                          isLoading: true, cover: track.album.picUrl,
+                                                          source: .none, context: nil))
+            }
+            return center.cards(of: destination)
         }
+    }
+
+    /// The playing song's album, while a song row is up. The row is that
+    /// album's songs in album order: the centered cover is the song
+    /// playing, the covers beside it are the rest of its album.
+    private var currentAlbumID: Int? {
+        guard case .songs = displayed, let track = player.currentTrack, track.album.id != 0 else { return nil }
+        return track.album.id
+    }
+
+    private var albumSongs: PhoneFlowSongs? {
+        guard case .songs = displayed, let track = player.currentTrack else { return nil }
+        if track.album.id != 0 {
+            if let row = center.albumRows[track.album.id] { return row }
+            // Still loading, or would not load: no album row yet.
+            return nil
+        }
+        // No album to fetch (cloud/plugin tracks): the queue's songs from
+        // the same album, in track order, are the row.
+        let name = track.album.name
+        guard !name.isEmpty else { return nil }
+        let mates = player.queue.filter { $0.album.name == name }
+        guard mates.count > 1, mates.contains(where: { $0.id == track.id }) else { return nil }
+        let ordered = mates.enumerated().sorted {
+            let a = $0.element.trackNo, b = $1.element.trackNo
+            if a > 0, b > 0, a != b { return a < b }
+            if (a > 0) != (b > 0) { return a > 0 }
+            return $0.offset < $1.offset
+        }.map(\.element)
+        return PhoneFlowSongs(title: name, tracks: ordered, isLoading: false,
+                              cover: track.album.picUrl, source: .none, context: nil)
+    }
+
+    /// While the album loads, only the playing song stands in the row;
+    /// the page's other-album covers do not show beside it.
+    private var albumRowLoading: Bool {
+        guard let id = currentAlbumID else { return false }
+        return center.albumRows[id] == nil && !center.failedAlbumRows.contains(id)
+    }
+
+    private var albumRowKey: String {
+        if let songs = albumSongs { return "album-\(songs.source.sourceID)-\(songs.title)" }
+        return albumRowLoading ? "album-loading" : "page"
     }
 
     /// The lists of 音乐库, matching `AggregateLibrarySections` and the user's custom order.
@@ -700,6 +792,8 @@ struct CoverFlowOverlay: View {
     }
 
     private func initial(of page: Page) -> String? {
+        if let albumSongs, let current = player.currentTrack,
+           albumSongs.tracks.contains(where: { $0.id == current.id }) { return String(current.id) }
         // What is playing from here comes first, then where the row was left.
         if let songs = songs(of: page), PlayerService.shared.source == songs.source,
            let current = PlayerService.shared.currentTrack,
@@ -724,8 +818,9 @@ struct CoverFlowOverlay: View {
 
     private func play(_ item: CoverFlowItem) {
         guard case .track(let id) = item.target else { return CoverFlowPlayback.shared.play(item.target) }
-        guard let songs, let track = songs.tracks.first(where: { $0.id == id }) else { return }
-        PlayerService.shared.play(tracks: songs.tracks, source: songs.source, startAt: track, context: songs.context)
+        let row = albumSongs ?? songs
+        guard let row, let track = row.tracks.first(where: { $0.id == id }) else { return }
+        PlayerService.shared.play(tracks: row.tracks, source: row.source, startAt: track, context: row.context)
     }
 
     private func open(_ item: CoverFlowItem) {
