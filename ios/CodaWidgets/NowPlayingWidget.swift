@@ -218,7 +218,6 @@ private struct NowPlayingWidgetView: View {
 
     private func small(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 0)
             Text(snapshot.title)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
@@ -230,9 +229,10 @@ private struct NowPlayingWidgetView: View {
                 .lineLimit(1)
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 .padding(.top, 2)
+            Spacer(minLength: 0)
             controls(snapshot, buttonSize: 26)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+            Spacer(minLength: 0)
         }
         .padding(14)
     }
