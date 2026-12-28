@@ -12,7 +12,7 @@ struct NowPlayingWidget: Widget {
         }
         .configurationDisplayName("正在播放")
         .description("显示当前歌曲封面、歌名、歌手和歌词")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
+        .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
 
@@ -173,27 +173,15 @@ private struct NowPlayingWidgetView: View {
     var body: some View {
         Group {
             if let snapshot {
-                switch family {
-                case .systemExtraLarge:
-                    extraLarge(snapshot)
-                case .systemLarge:
-                    large(snapshot)
-                case .systemMedium:
+                if family == .systemMedium {
                     medium(snapshot)
-                default:
+                } else {
                     small(snapshot)
                 }
+            } else if family == .systemMedium {
+                idleMedium
             } else {
-                switch family {
-                case .systemExtraLarge:
-                    idleExtraLarge
-                case .systemLarge:
-                    idleLarge
-                case .systemMedium:
-                    idleMedium
-                default:
-                    idleSmall
-                }
+                idleSmall
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -218,14 +206,7 @@ private struct NowPlayingWidgetView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
                     .blur(radius: family == .systemSmall ? 0 : 24, opaque: true)
-                if family == .systemLarge || family == .systemExtraLarge {
-                    // The recent list needs a calmer backdrop than
-                    // the medium info column.
-                    LinearGradient(
-                        colors: [.black.opacity(0.30), .black.opacity(0.48)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                } else if family != .systemSmall {
+                if family != .systemSmall {
                     LinearGradient(
                         colors: [.black.opacity(0.06), .black.opacity(0.26)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
@@ -332,170 +313,6 @@ private struct NowPlayingWidgetView: View {
             }
         }
         .padding(contentPadding)
-    }
-
-    /// Large / extra large, Apple Music style: now-playing header
-    /// (cover + 播放中 + title/artist + one lyric line + the three
-    /// transport keys), then the recent list — 3 rows on large,
-    /// 5 on extra large. Quality capsule top-right, like medium.
-    private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
-        recentList(snapshot, rows: 3, headerCover: 104, rowCover: 52,
-                   titleSize: 21, keySize: 30, rowTitleSize: 16, rowSpacing: 8)
-    }
-
-    private func extraLarge(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
-        // Extra large is wide but no taller than large, so five rows
-        // plus the header (with lyric + keys) need compact metrics.
-        recentList(snapshot, rows: 5, headerCover: 84, rowCover: 32,
-                   titleSize: 19, keySize: 24, rowTitleSize: 14, rowSpacing: 5)
-    }
-
-    private func recentList(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
-                            rows: Int, headerCover: CGFloat, rowCover: CGFloat,
-                            titleSize: CGFloat, keySize: CGFloat,
-                            rowTitleSize: CGFloat, rowSpacing: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 14) {
-                artworkCard(size: headerCover)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snapshot.isPlaying ? "播放中" : "已暂停")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.75))
-                        .lineLimit(1)
-                        // Keep clear of the quality capsule.
-                        .padding(.trailing, snapshot.quality == nil ? 0 : 64)
-                    Text(snapshot.title)
-                        .font(.system(size: titleSize, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                    Text(snapshot.artist)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
-                    if let lyricLine = entry.lyricLine {
-                        Text(lyricLine)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                            .padding(.top, 3)
-                            .contentTransition(.opacity)
-                    } else if !snapshot.album.isEmpty {
-                        HStack(spacing: 4) {
-                            Image(systemName: "opticaldisc")
-                                .font(.system(size: 11))
-                            Text(snapshot.album)
-                                .font(.system(size: 12))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.white.opacity(0.62))
-                        .padding(.top, 3)
-                    }
-                    controls(snapshot, buttonSize: keySize)
-                        .padding(.top, 6)
-                }
-                Spacer(minLength: 0)
-            }
-            Divider()
-                .overlay(.white.opacity(0.18))
-                .padding(.vertical, 12)
-            Text("最近播放")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.bottom, 8)
-            var seen = Set<Int>()
-            let recent = Array((snapshot.recent ?? [])
-                .filter { seen.insert($0.trackID).inserted }
-                .prefix(rows))
-            if recent.isEmpty {
-                Text("暂无最近播放")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.55))
-                Spacer(minLength: 0)
-            } else {
-                VStack(spacing: rowSpacing) {
-                    ForEach(recent, id: \.trackID) { item in
-                        recentRow(item, coverSize: rowCover, titleSize: rowTitleSize)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(contentPadding)
-        .overlay(alignment: .topTrailing) {
-            if let quality = snapshot.quality {
-                qualityCapsule(quality)
-                    .padding(contentPadding)
-            }
-        }
-    }
-
-    /// One recent row: cover + title/artist + play circle. The whole
-    /// row is the button (iOS 17 interactive widgets); on 16.2 it is
-    /// display-only like the transport keys.
-    @ViewBuilder
-    private func recentRow(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
-                           coverSize: CGFloat, titleSize: CGFloat) -> some View {
-        if #available(iOS 17.0, *) {
-            Button(intent: PlayRecentTrackIntent(trackID: item.trackID)) {
-                recentRowLabel(item, coverSize: coverSize, titleSize: titleSize)
-            }
-            .buttonStyle(.plain)
-        } else {
-            recentRowLabel(item, coverSize: coverSize, titleSize: titleSize)
-        }
-    }
-
-    private func recentRowLabel(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
-                                coverSize: CGFloat, titleSize: CGFloat) -> some View {
-        HStack(spacing: 12) {
-            recentCover(item, size: coverSize)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.system(size: titleSize, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(item.artist)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.70))
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "play.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(.white.opacity(0.18), in: Circle())
-        }
-        .contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private func recentCover(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
-                             size: CGFloat) -> some View {
-        Group {
-            if let fileName = item.artworkFileName,
-               let container = NowPlayingActivityShared.containerURL,
-               let image = UIImage(contentsOfFile:
-                    container.appendingPathComponent(fileName).path) {
-                artworkView(image)
-            } else {
-                ZStack {
-                    Color.white.opacity(0.18)
-                    Image(systemName: "music.note")
-                        .font(.system(size: size * 0.42, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(.white.opacity(0.20), lineWidth: 0.5)
-        )
     }
 
     /// Served-quality capsule in the medium widget's top-right corner,
@@ -626,50 +443,6 @@ private struct NowPlayingWidgetView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(contentPadding)
-    }
-
-    private var idleLarge: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            noteBadge(size: 96)
-            Text("Coda+")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(.white)
-                .padding(.top, 16)
-            Text("暂无播放")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.top, 4)
-            Text("点开选一首歌开始听")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.62))
-                .padding(.top, 2)
-            diagnosticText
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(contentPadding)
-    }
-
-    private var idleExtraLarge: some View {
-        HStack(spacing: 24) {
-            noteBadge(size: 96)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Coda+")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
-                Text("暂无播放")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                Text("点开选一首歌开始听")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.62))
-                diagnosticText
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(contentPadding)
     }
 
