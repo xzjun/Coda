@@ -1641,12 +1641,12 @@ private struct ClearGlassLens: ViewModifier {
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, macOS 26.0, *) {
-            content.glassEffect(.clear.interactive(), in: Capsule())
+            content.background(Color.primary.opacity(0.05), in: Capsule()).glassEffect(.clear.interactive(), in: Capsule())
         } else {
-            content.background(.ultraThinMaterial, in: Capsule())
+            content.background(Color.primary.opacity(0.08), in: Capsule()).overlay(Capsule().stroke(Color.primary.opacity(0.25), lineWidth: 1))
         }
         #else
-        content.background(.ultraThinMaterial, in: Capsule())
+        content.background(Color.primary.opacity(0.08), in: Capsule()).overlay(Capsule().stroke(Color.primary.opacity(0.25), lineWidth: 1))
         #endif
     }
 }
