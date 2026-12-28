@@ -1443,7 +1443,8 @@ struct SidebarDestinationView: View {
 private struct ScopeGlassCapsule: View {
     let selectedTab: IOSTab
     let onSelect: (IOSTab) -> Void
-    @GestureState private var dragX: CGFloat = 0
+    @State private var dragOffset: CGFloat?
+    @State private var dragStartIndex: Int?
 
     private var items: [GlassTabBar.Item] { IOSTab.barItems.filter { $0.tab != .find } }
     private let segmentWidth: CGFloat = 78
@@ -1452,13 +1453,19 @@ private struct ScopeGlassCapsule: View {
     var body: some View {
         let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? 0
         let totalWidth = segmentWidth * CGFloat(items.count)
-        let pillX = min(max(CGFloat(selectedIndex) * segmentWidth + dragX, 0),
-                        totalWidth - segmentWidth)
+        let baseX = CGFloat(dragStartIndex ?? selectedIndex) * segmentWidth
+        let pillX = min(max(baseX + (dragOffset ?? 0), 0), totalWidth - segmentWidth)
+        let dragging = dragOffset != nil
         ZStack(alignment: .leading) {
-            Capsule()
-                .fill(Color.primary.opacity(0.14))
-                .frame(width: segmentWidth - 6, height: height - 8)
-                .offset(x: pillX + 3)
+            // The selection pill itself is the liquid glass: it refracts and
+            // magnifies what is under it while it follows the finger.
+            Color.clear
+                .frame(width: segmentWidth - 4, height: height - 6)
+                .compatGlass(interactive: true, in: Capsule())
+                .scaleEffect(dragging ? 1.18 : 1)
+                .shadow(color: .black.opacity(dragging ? 0.22 : 0.08), radius: dragging ? 14 : 5, y: 3)
+                .offset(x: pillX + 2)
+                .animation(.spring(response: 0.32, dampingFraction: 0.82), value: dragging)
             HStack(spacing: 0) {
                 ForEach(items, id: \.tab) { item in
                     Text(item.title)
@@ -1472,18 +1479,25 @@ private struct ScopeGlassCapsule: View {
             }
         }
         .frame(width: totalWidth, height: height)
-        .compatGlass(interactive: true, in: Capsule())
+        .background(Color.primary.opacity(0.06), in: Capsule())
         .contentShape(Capsule())
         .gesture(
-            DragGesture(minimumDistance: 4)
-                .updating($dragX) { value, state, _ in state = value.translation.width }
+            DragGesture(minimumDistance: 2)
                 .onChanged { value in
-                    let x = CGFloat(selectedIndex) * segmentWidth + value.translation.width
+                    if dragStartIndex == nil { dragStartIndex = selectedIndex }
+                    dragOffset = value.translation.width
+                    let x = CGFloat(dragStartIndex ?? selectedIndex) * segmentWidth + value.translation.width
                     let index = min(max(Int((x / segmentWidth).rounded()), 0), items.count - 1)
                     if items[index].tab != selectedTab { onSelect(items[index].tab) }
                 }
+                .onEnded { _ in
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                        dragOffset = nil
+                        dragStartIndex = nil
+                    }
+                }
         )
-        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: selectedTab)
+        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: selectedTab)
     }
 }
 
