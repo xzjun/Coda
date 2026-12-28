@@ -4,6 +4,7 @@ import MediaPlayer
 #if os(iOS)
 import ActivityKit
 import UIKit
+import WidgetKit
 #endif
 
 /// System Now Playing integration: media keys, Control Center, lock-screen metadata.
@@ -225,8 +226,15 @@ final class NowPlayingManager {
 
     private func pushLiveActivity(title: String, artist: String, album: String,
                                   isPlaying: Bool, elapsed: Double, duration: Double, force: Bool) {
-        guard #available(iOS 16.2, *) else { return }
         let now = Date()
+        // Widget snapshot only on real changes, not per-second ticks.
+        if force || liveActivityState?.title != title || liveActivityState?.artist != artist
+            || liveActivityState?.isPlaying != isPlaying
+            || liveActivityState?.artworkFileName != liveActivityArtworkFileName {
+            writeWidgetSnapshot(title: title, artist: artist, album: album,
+                                isPlaying: isPlaying, updatedAt: now)
+        }
+        guard #available(iOS 16.2, *) else { return }
         if !force, let last = liveActivityState,
            last.title == title, last.artist == artist, last.isPlaying == isPlaying,
            last.artworkFileName == liveActivityArtworkFileName {
@@ -265,12 +273,27 @@ final class NowPlayingManager {
     private func endLiveActivity() {
         liveActivityState = nil
         liveActivityArtworkFileName = nil
+        if let url = NowPlayingActivityShared.widgetSnapshotURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
         guard #available(iOS 16.2, *) else { return }
         Task {
             for activity in Activity<NowPlayingActivityAttributes>.activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
+    }
+
+    private func writeWidgetSnapshot(title: String, artist: String, album: String,
+                                     isPlaying: Bool, updatedAt: Date) {
+        guard let url = NowPlayingActivityShared.widgetSnapshotURL else { return }
+        let snapshot = NowPlayingActivityShared.WidgetSnapshot(
+            title: title, artist: artist, album: album, isPlaying: isPlaying,
+            artworkFileName: liveActivityArtworkFileName, updatedAt: updatedAt)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? data.write(to: url, options: .atomic)
+        WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
     }
 
     /// The widget cannot fetch remote images and the state payload is capped

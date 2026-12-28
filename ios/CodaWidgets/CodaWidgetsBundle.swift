@@ -5,5 +5,6 @@ import WidgetKit
 struct CodaWidgetsBundle: WidgetBundle {
     var body: some Widget {
         NowPlayingLiveActivity()
+        NowPlayingWidget()
     }
 }

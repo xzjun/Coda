@@ -54,6 +54,7 @@ targets:
     sources:
       - path: CodaWidgets/CodaWidgetsBundle.swift
       - path: CodaWidgets/NowPlayingLiveActivity.swift
+      - path: CodaWidgets/NowPlayingWidget.swift
       # Shared ActivityAttributes, compiled into both the app (via CodaCore)
       # and this extension; ActivityKit matches the copies by type name.
       - path: ../Sources/Coda/Core/Player/NowPlayingActivityAttributes.swift

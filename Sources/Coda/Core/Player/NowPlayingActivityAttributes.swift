@@ -38,5 +38,26 @@ enum NowPlayingActivityShared {
     static var containerURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
     }
+
+    /// Home-screen widget snapshot, written by the app on every
+    /// Now Playing push and read by the widget's timeline provider.
+    struct WidgetSnapshot: Codable {
+        var title: String
+        var artist: String
+        var album: String
+        var isPlaying: Bool
+        var artworkFileName: String?
+        var updatedAt: Date
+    }
+
+    static var widgetSnapshotURL: URL? {
+        containerURL?.appendingPathComponent("nowplaying-widget.json")
+    }
+
+    static func readWidgetSnapshot() -> WidgetSnapshot? {
+        guard let url = widgetSnapshotURL,
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+    }
 }
 #endif
