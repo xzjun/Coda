@@ -361,7 +361,10 @@ private struct NowPlayingWidgetView: View {
     /// rows play that song.
     private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
                        rowCount: Int, compact: Bool) -> some View {
-        let headerCover: CGFloat = compact ? 56 : 64
+        // Large gets a proper 96pt cover (64 read as a thumbnail next to
+        // the title column); extra-large is no taller than large and
+        // carries five recent rows, so its header stays compact.
+        let headerCover: CGFloat = compact ? 64 : 96
         // Explicit return: with the `let` above, the body is no longer a
         // single expression, so implicit return can't infer `some View`.
         return VStack(alignment: .leading, spacing: 0) {
@@ -400,6 +403,15 @@ private struct NowPlayingWidgetView: View {
                         }
                         .foregroundStyle(.white.opacity(0.62))
                     }
+                    if !compact {
+                        // Keys sit under the lyric inside the title
+                        // column: with a 96pt cover the header is tall
+                        // enough to hold them, and dropping their own
+                        // row below is what pays for the bigger cover
+                        // without squeezing the recent list.
+                        controls(snapshot, buttonSize: 26)
+                            .padding(.top, 4)
+                    }
                 }
                 Spacer(minLength: 8)
                 if compact {
@@ -416,17 +428,10 @@ private struct NowPlayingWidgetView: View {
                     .frame(height: headerCover)
                 }
             }
-            if !compact {
-                // Large is too narrow for keys beside the title column;
-                // they sit in their own row under the header.
-                controls(snapshot, buttonSize: 28)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.top, 6)
-            }
             Text("最近播放")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(.white.opacity(0.9))
-                .padding(.top, compact ? 10 : 12)
+                .padding(.top, compact ? 10 : 8)
                 .padding(.bottom, 4)
             recentList(snapshot, rowCount: rowCount, compact: compact)
             Spacer(minLength: 0)
@@ -458,7 +463,7 @@ private struct NowPlayingWidgetView: View {
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.top, 6)
         } else {
-            VStack(spacing: compact ? 2 : 4) {
+            VStack(spacing: 2) {
                 ForEach(Array(rows.prefix(rowCount)), id: \.trackID) { item in
                     recentRow(item, compact: compact)
                 }
@@ -468,7 +473,9 @@ private struct NowPlayingWidgetView: View {
 
     private func recentRow(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
                            compact: Bool) -> some View {
-        let cover: CGFloat = compact ? 36 : 48
+        // 44 (was 48) on large: the rows give back a few points each so
+        // the 96pt header cover doesn't push the third row out.
+        let cover: CGFloat = compact ? 36 : 44
         return Button(intent: PlayRecentTrackIntent(trackID: item.trackID)) {
             HStack(spacing: 12) {
                 Group {
@@ -505,7 +512,7 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
