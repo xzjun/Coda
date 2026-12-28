@@ -1525,6 +1525,8 @@ struct ScopeGlassCapsule: View {
             }
         }
         .frame(width: totalWidth, height: height)
+        .background(Color.primary.opacity(0.07), in: Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
         .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 2)
