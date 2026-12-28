@@ -1511,7 +1511,7 @@ struct ScopeGlassCapsule: View {
             HStack(spacing: 0) {
                 ForEach(items, id: \.tab) { item in
                     Text(item.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
                         .lineLimit(1)
                         .scaleEffect(item.tab == selectedTab && dragging ? 1.08 : 1)
@@ -1627,7 +1627,7 @@ struct IPadSidebarDrawer: View {
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 12)
             .padding(.top, 22)
