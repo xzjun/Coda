@@ -341,7 +341,11 @@ struct CoverFlowOverlay: View {
             // them; the row below ignores its own while it turns.
             CoverFlowFlipHost(flip: flip).allowsHitTesting(false)
             if isWaiting { ProgressView().controlSize(.large) }
+            #if os(iOS)
+            if UIDevice.current.userInterfaceIdiom != .pad { titleBar }
+            #else
             titleBar
+            #endif
         }
     }
 
