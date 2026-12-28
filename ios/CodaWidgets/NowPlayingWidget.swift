@@ -300,14 +300,24 @@ private struct NowPlayingWidgetView: View {
     }
 
     private func medium(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
+        mediumHeader(snapshot, coverSize: 128, buttonSize: 28)
+            .padding(contentPadding)
+    }
+
+    /// The medium layout, shared verbatim as the large/extra-large
+    /// header: big cover left, title/artist/lyric/three keys right,
+    /// quality capsule top-right. Large is just this with a recent
+    /// list underneath.
+    private func mediumHeader(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
+                              coverSize: CGFloat, buttonSize: CGFloat) -> some View {
         HStack(spacing: 16) {
-            artworkCard(size: 128)
+            artworkCard(size: coverSize)
             VStack(alignment: .leading, spacing: 3) {
                 Text(snapshot.title)
                     .font(.system(size: 19, weight: .bold))
                     .foregroundStyle(.white)
                     // One line when lyrics are showing, so the column
-                    // (title/artist/lyric/controls) fits the medium height.
+                    // (title/artist/lyric/controls) fits the height.
                     .lineLimit(entry.lyricLine == nil ? 2 : 1)
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                     // Keep a long title clear of the quality capsule.
@@ -317,17 +327,13 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(1)
                 if let lyricLine = entry.lyricLine {
-                    // Rolling lyric: current line bright, next line dimmed.
-                    // Takes the album row's place to keep the height.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(lyricLine)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                    }
-                    .padding(.top, 4)
-                    .contentTransition(.opacity)
+                    Text(lyricLine)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                        .padding(.top, 4)
+                        .contentTransition(.opacity)
                 } else if !snapshot.album.isEmpty {
                     HStack(spacing: 4) {
                         Image(systemName: "opticaldisc")
@@ -339,7 +345,7 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.62))
                     .padding(.top, 2)
                 }
-                controls(snapshot, buttonSize: 28)
+                controls(snapshot, buttonSize: buttonSize)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
             }
@@ -350,96 +356,25 @@ private struct NowPlayingWidgetView: View {
                 qualityCapsule(quality)
             }
         }
-        .padding(contentPadding)
     }
 
-
-    /// Large (3 recent rows) and extra-large (5 rows, iPad landscape,
-    /// same height as large so rows/keys run compact): Apple Music-style
-    /// header — cover, 播放中/已暂停, title/artist, one lyric line, the
-    /// three keys, quality capsule top-right — over a 最近播放 list whose
-    /// rows play that song.
+    /// Large = the medium layout with a 最近播放 list (3 rows)
+    /// underneath; extra-large (iPad landscape, same height) the
+    /// same with 5 rows, so its header cover and rows run smaller
+    /// to fit. Rows play that song.
     private func large(_ snapshot: NowPlayingActivityShared.WidgetSnapshot,
                        rowCount: Int, compact: Bool) -> some View {
-        // Large gets a proper 96pt cover (64 read as a thumbnail next to
-        // the title column); extra-large is no taller than large and
-        // carries five recent rows, so its header stays compact.
-        let headerCover: CGFloat = compact ? 64 : 96
-        // Explicit return: with the `let` above, the body is no longer a
-        // single expression, so implicit return can't infer `some View`.
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 14) {
-                artworkCard(size: headerCover)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snapshot.isPlaying ? "播放中" : "已暂停")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                    Text(snapshot.title)
-                        .font(.system(size: compact ? 17 : 19, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                        // Keep a long title clear of the quality capsule
-                        // (large only; extra-large puts it over the keys).
-                        .padding(.trailing, !compact && snapshot.quality != nil ? 72 : 0)
-                    Text(snapshot.artist)
-                        .font(.system(size: compact ? 13 : 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
-                    if let lyricLine = entry.lyricLine {
-                        Text(lyricLine)
-                            .font(.system(size: compact ? 13 : 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                            .contentTransition(.opacity)
-                    } else if !snapshot.album.isEmpty {
-                        HStack(spacing: 4) {
-                            Image(systemName: "opticaldisc")
-                                .font(.system(size: 11))
-                            Text(snapshot.album)
-                                .font(.system(size: 12))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.white.opacity(0.62))
-                    }
-                    if !compact {
-                        // Keys sit under the lyric inside the title
-                        // column: with a 96pt cover the header is tall
-                        // enough to hold them, and dropping their own
-                        // row below is what pays for the bigger cover
-                        // without squeezing the recent list.
-                        controls(snapshot, buttonSize: 26)
-                            .padding(.top, 4)
-                    }
-                }
-                Spacer(minLength: 8)
-                if compact {
-                    // Extra-large is wide but no taller than large: keys
-                    // live in the header's right column, quality above
-                    // them, so five recent rows still fit.
-                    VStack(alignment: .trailing, spacing: 0) {
-                        if let quality = snapshot.quality {
-                            qualityCapsule(quality)
-                        }
-                        Spacer(minLength: 4)
-                        controls(snapshot, buttonSize: 24)
-                    }
-                    .frame(height: headerCover)
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            mediumHeader(snapshot,
+                         coverSize: compact ? 96 : 128,
+                         buttonSize: compact ? 24 : 28)
             Text("最近播放")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(.white.opacity(0.9))
-                .padding(.top, compact ? 10 : 8)
+                .padding(.top, compact ? 10 : 14)
                 .padding(.bottom, 4)
             recentList(snapshot, rowCount: rowCount, compact: compact)
             Spacer(minLength: 0)
-        }
-        .overlay(alignment: .topTrailing) {
-            if !compact, let quality = snapshot.quality {
-                qualityCapsule(quality)
-            }
         }
         .padding(contentPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -473,9 +408,9 @@ private struct NowPlayingWidgetView: View {
 
     private func recentRow(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
                            compact: Bool) -> some View {
-        // 44 (was 48) on large: the rows give back a few points each so
-        // the 96pt header cover doesn't push the third row out.
-        let cover: CGFloat = compact ? 36 : 44
+        // Extra-large rows run smaller: five of them plus the
+        // medium-style header must fit the same height as large.
+        let cover: CGFloat = compact ? 34 : 44
         return Button(intent: PlayRecentTrackIntent(trackID: item.trackID)) {
             HStack(spacing: 12) {
                 Group {
