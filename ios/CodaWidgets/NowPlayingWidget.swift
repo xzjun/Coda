@@ -148,17 +148,27 @@ private struct NowPlayingWidgetView: View {
     let entry: NowPlayingWidget.Entry
     @Environment(\.widgetFamily) private var family
 
+    /// Loaded once in init. A computed property here re-read and
+    /// re-decoded the JPEG on every access (background, card, every
+    /// render pass), spiking the extension's small memory budget.
+    private let artwork: UIImage?
+
+    init(entry: NowPlayingWidget.Entry) {
+        self.entry = entry
+        if let fileName = entry.snapshot?.artworkFileName,
+           let container = NowPlayingActivityShared.containerURL {
+            artwork = UIImage(contentsOfFile:
+                container.appendingPathComponent(fileName).path)
+        } else {
+            artwork = nil
+        }
+    }
+
     private var snapshot: NowPlayingActivityShared.WidgetSnapshot? { entry.snapshot }
 
     /// Content margins are disabled (see configuration) so the cover
     /// bleeds to the widget corners; inset text/controls ourselves.
     private var contentPadding: CGFloat { 16 }
-
-    private var artwork: UIImage? {
-        guard let fileName = snapshot?.artworkFileName,
-              let container = NowPlayingActivityShared.containerURL else { return nil }
-        return UIImage(contentsOfFile: container.appendingPathComponent(fileName).path)
-    }
 
     var body: some View {
         Group {
@@ -201,56 +211,51 @@ private struct NowPlayingWidgetView: View {
     /// No artwork / idle: accent gradient with a note watermark.
     @ViewBuilder
     private var background: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color.black
-                if let artwork {
-                    artworkView(artwork)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .blur(radius: family == .systemSmall ? 0 : 40)
-                        // Scale past the edges so the blur's transparent
-                        // fringe never shows as a dark rim.
-                        .scaleEffect(family == .systemSmall ? 1.15 : 1.3)
-                        .clipped()
-                    if family == .systemLarge || family == .systemExtraLarge {
-                        // The recent list needs a calmer backdrop than
-                        // the medium info column.
-                        LinearGradient(
-                            colors: [.black.opacity(0.30), .black.opacity(0.48)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
-                    } else if family != .systemSmall {
-                        LinearGradient(
-                            colors: [.black.opacity(0.06), .black.opacity(0.26)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
-                    } else {
-                        LinearGradient(
-                            colors: [.black.opacity(0.08), .clear, .black.opacity(0.72)],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    }
-                } else {
+        ZStack {
+            Color.black
+            if let artwork {
+                artworkView(artwork)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .blur(radius: family == .systemSmall ? 0 : 24, opaque: true)
+                if family == .systemLarge || family == .systemExtraLarge {
+                    // The recent list needs a calmer backdrop than
+                    // the medium info column.
                     LinearGradient(
-                        colors: [Color(red: 0.04, green: 0.52, blue: 1),
-                                 Color(red: 0, green: 0.36, blue: 0.84),
-                                 Color(red: 0.10, green: 0.16, blue: 0.55)],
+                        colors: [.black.opacity(0.30), .black.opacity(0.48)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
-                    Image(systemName: "music.note")
-                        .font(.system(size: geo.size.height * 0.85, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.14))
-                        .rotationEffect(.degrees(-12))
-                        .offset(x: geo.size.width * 0.30, y: geo.size.height * 0.10)
+                } else if family != .systemSmall {
                     LinearGradient(
-                        colors: [.clear, .black.opacity(0.28)],
+                        colors: [.black.opacity(0.06), .black.opacity(0.26)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                } else {
+                    LinearGradient(
+                        colors: [.black.opacity(0.08), .clear, .black.opacity(0.72)],
                         startPoint: .top, endPoint: .bottom
                     )
                 }
+            } else {
+                LinearGradient(
+                    colors: [Color(red: 0.04, green: 0.52, blue: 1),
+                             Color(red: 0, green: 0.36, blue: 0.84),
+                             Color(red: 0.10, green: 0.16, blue: 0.55)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                Image(systemName: "music.note")
+                    .font(.system(size: 220, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.14))
+                    .rotationEffect(.degrees(-12))
+                    .offset(x: 90, y: 30)
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.28)],
+                    startPoint: .top, endPoint: .bottom
+                )
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipped()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
     }
 
     // MARK: - Playing
@@ -399,7 +404,10 @@ private struct NowPlayingWidgetView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.85))
                 .padding(.bottom, 8)
-            let recent = Array((snapshot.recent ?? []).prefix(rows))
+            var seen = Set<Int>()
+            let recent = Array((snapshot.recent ?? [])
+                .filter { seen.insert($0.trackID).inserted }
+                .prefix(rows))
             if recent.isEmpty {
                 Text("暂无最近播放")
                     .font(.system(size: 13))
