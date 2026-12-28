@@ -338,7 +338,8 @@ struct SettingsDrawerView: View {
                     }
                     .padding(.leading, 16)
                     .padding(.trailing, 8)
-                    .padding(.top, 12)
+                    .padding(.top, 16)
+                    .padding(.bottom, -28)
                     NavigationStack(path: $path) {
                         SettingsView()
                             .appDestinations()
