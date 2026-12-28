@@ -163,11 +163,13 @@ private struct NowPlayingWidgetView: View {
         .widgetBackground { background }
     }
 
-    private func artworkImage(_ image: UIImage) -> Image {
+    @ViewBuilder
+    private func artworkView(_ image: UIImage) -> some View {
         if #available(iOS 18.0, *) {
-            return Image(uiImage: image).widgetAccentedRenderingMode(.fullColor)
+            Image(uiImage: image).widgetAccentedRenderingMode(.fullColor).resizable().scaledToFill()
+        } else {
+            Image(uiImage: image).resizable().scaledToFill()
         }
-        return Image(uiImage: image)
     }
 
     // MARK: - Backgrounds
@@ -180,9 +182,7 @@ private struct NowPlayingWidgetView: View {
         GeometryReader { geo in
             ZStack {
                 if let artwork {
-                    artworkImage(artwork)
-                        .resizable()
-                        .scaledToFill()
+                    artworkView(artwork)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .blur(radius: family == .systemMedium ? 28 : 0)
                         .scaleEffect(family == .systemMedium ? 1.25 : 1)
@@ -324,9 +324,7 @@ private struct NowPlayingWidgetView: View {
     private func artworkCard(size: CGFloat) -> some View {
         Group {
             if let artwork {
-                artworkImage(artwork)
-                    .resizable()
-                    .scaledToFill()
+                artworkView(artwork)
             } else {
                 ZStack {
                     Color.white.opacity(0.18)
