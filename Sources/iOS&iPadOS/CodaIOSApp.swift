@@ -17,7 +17,21 @@ final class DownloadAppDelegate: NSObject, UIApplicationDelegate {
         RunLog.recordLaunch()
         PerformanceMonitor.shared.start()
         ShakeOrientationController.shared.activate()
+        // Home Screen quick actions: install/refresh the dynamic
+        // 播放最近音乐 item, and take a cold-launch tap from launchOptions.
+        // Returning false for a handled shortcut keeps the system from
+        // delivering it again through performActionFor.
+        HomeScreenShortcuts.start()
+        if let shortcutItem = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem {
+            return !HomeScreenShortcuts.handle(type: shortcutItem.type)
+        }
         return true
+    }
+
+    func application(_ application: UIApplication,
+                     performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(HomeScreenShortcuts.handle(type: shortcutItem.type))
     }
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,

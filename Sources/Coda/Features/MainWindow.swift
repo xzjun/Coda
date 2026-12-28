@@ -222,6 +222,15 @@ struct MainWindow: View {
             .onChange(of: windowSettings.showDesktopLyrics) { _ in
                 DesktopLyricsController.shared.sync(with: windowSettings.showDesktopLyrics)
             }
+            #if os(iOS)
+            // Home Screen quick actions on iPad (the phone handles its own
+            // in IOSMainWindow).
+            .onReceive(HomeScreenShortcutCenter.shared.$request) { request in
+                guard let request, UIDevice.current.userInterfaceIdiom == .pad else { return }
+                HomeScreenShortcutCenter.shared.consume(request)
+                handleHomeScreenShortcut(request.action)
+            }
+            #endif
             #if os(macOS)
             .onChange(of: windowSettings.showMainWindowAmbientBackground) { _ in
                 artworkStore.setArtworkNeeded(needsCurrentArtwork)
@@ -896,6 +905,29 @@ struct MainWindow: View {
             libraryPath = [destination]
         }
     }
+
+    #if os(iOS)
+    /// A Home Screen quick action tap on iPad (see
+    /// `HomeScreenShortcutCenter`); the phone's twin is in IOSMainWindow.
+    private func handleHomeScreenShortcut(_ action: HomeScreenShortcutCenter.Action) {
+        player.showNowPlaying = false
+        closeSettingsDrawer()
+        switch action {
+        case .playRecent:
+            HomeScreenShortcutCenter.shared.playRecent()
+        case .playLiked:
+            openShortcut(.library(.sidebar(.likedSongs)))
+            HomeScreenShortcutCenter.shared.playLiked()
+        case .search:
+            // The dedicated page's own field is hidden while the sidebar is
+            // expanded; collapse it so the focus request can land.
+            closeSidebarDrawer()
+            searchPath = []
+            HomeScreenShortcutCenter.shared.requestSearchFocus()
+            openShortcut(.tab(.find))
+        }
+    }
+    #endif
 
     private func goBack() {
         if isCoverFlowUp, let back = CoverFlowControls.shared.back {

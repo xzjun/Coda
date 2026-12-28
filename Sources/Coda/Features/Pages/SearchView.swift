@@ -376,6 +376,18 @@ struct SearchView: View {
                                 ? (isDedicatedSearch ? String(localized: "搜索") : String(localized: "推荐"))
                                 : String(localized: "搜索：\(searchText)"))
         .onChange(of: mode.searchProviders) { session.platformsChanged(to: $0) }
+        #if os(iOS)
+        // The 搜索 Home Screen quick action: unlike tapping the tab, it
+        // asks for the keyboard. Consumed once, after the tab switch lands.
+        .onReceive(HomeScreenShortcutCenter.shared.$pendingSearchFocus) { pending in
+            guard pending, isDedicatedSearch,
+                  HomeScreenShortcutCenter.shared.consumeSearchFocus() else { return }
+            Task {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                searchFocused = true
+            }
+        }
+        #endif
         .task(id: "\(MusicProviderContext.shared.current.rawValue):keywords:\(searchText)") {
             searchKeywords = []
             let provider = MusicProviderContext.shared.current

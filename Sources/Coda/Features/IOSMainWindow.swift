@@ -874,6 +874,14 @@ public struct IOSMainWindow: View {
         .onChange(of: account.sessionRevision) { _ in
             homePath = []; searchPath = []; libraryPath = []; findPath = []; iPadPath = []
         }
+            // Home Screen quick actions. iPad navigation lives in
+            // MainWindow, which observes the same center; only the phone
+            // acts here so a tap is never handled twice.
+            .onReceive(HomeScreenShortcutCenter.shared.$request) { request in
+                guard let request, UIDevice.current.userInterfaceIdiom == .phone else { return }
+                HomeScreenShortcutCenter.shared.consume(request)
+                handleHomeScreenShortcut(request.action)
+            }
             .environmentObject(settings)
             .environmentObject(toasts)
             .environmentObject(artworkStore)
@@ -1336,6 +1344,22 @@ public struct IOSMainWindow: View {
     private func reselect(_ tab: IOSTab) {
         popToRoot(tab)
         if tab == .find { findFocusRequested = true }
+    }
+
+    /// A Home Screen quick action tap (see `HomeScreenShortcutCenter`).
+    private func handleHomeScreenShortcut(_ action: HomeScreenShortcutCenter.Action) {
+        player.showNowPlaying = false
+        switch action {
+        case .playRecent:
+            HomeScreenShortcutCenter.shared.playRecent()
+        case .playLiked:
+            applyShortcut(.library(.sidebar(.likedSongs)))
+            HomeScreenShortcutCenter.shared.playLiked()
+        case .search:
+            findPath = []
+            HomeScreenShortcutCenter.shared.requestSearchFocus()
+            tabSelection.wrappedValue = .find
+        }
     }
 
     private func openDestination(_ destination: Destination) {
