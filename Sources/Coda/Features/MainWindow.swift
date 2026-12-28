@@ -1490,16 +1490,16 @@ struct ScopeGlassCapsule: View {
     private let height: CGFloat = 38
 
     var body: some View {
-        let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? 0
+        let selectedIndex = items.firstIndex { $0.tab == selectedTab } ?? -1
         let totalWidth = segmentWidth * CGFloat(items.count)
-        let baseX = CGFloat(dragStartIndex ?? selectedIndex) * segmentWidth
+        let baseX = CGFloat(dragStartIndex ?? max(selectedIndex, 0)) * segmentWidth
         let pillX = min(max(baseX + (dragOffset ?? 0), 0), totalWidth - segmentWidth)
         let dragging = dragOffset != nil
         ZStack(alignment: .leading) {
             // The selection pill itself is the liquid glass: it refracts and
             // magnifies what is under it while it follows the finger.
             Group {
-                if !dragging {
+                if !dragging, selectedIndex >= 0 {
                     Capsule().fill(Color.primary.opacity(0.16))
                 }
             }
