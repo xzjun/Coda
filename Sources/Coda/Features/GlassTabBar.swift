@@ -869,8 +869,9 @@ struct WideTopIntegratedBar: View {
             }
         }
         .padding(6)
-        .background(.ultraThinMaterial, in: Capsule())
-        .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+        .background(Color.primary.opacity(0.07), in: Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
         .blocksTouchPassThrough(in: Capsule())
     }
 
