@@ -1457,6 +1457,19 @@ private struct ScopeGlassCapsule: View {
         let pillX = min(max(baseX + (dragOffset ?? 0), 0), totalWidth - segmentWidth)
         let dragging = dragOffset != nil
         ZStack(alignment: .leading) {
+            HStack(spacing: 0) {
+                ForEach(items, id: \.tab) { item in
+                    Text(item.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                        .lineLimit(1)
+                        .scaleEffect(item.tab == selectedTab && dragging ? 1.08 : 1)
+                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
+                        .frame(width: segmentWidth, height: height)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelect(item.tab) }
+                }
+            }
             // The selection pill itself is the liquid glass: it refracts and
             // magnifies what is under it while it follows the finger.
             Group {
@@ -1471,19 +1484,7 @@ private struct ScopeGlassCapsule: View {
                 .shadow(color: .black.opacity(dragging ? 0.22 : 0.08), radius: dragging ? 14 : 5, y: 3)
                 .offset(x: pillX + 3)
                 .animation(.spring(response: 0.32, dampingFraction: 0.82), value: dragging)
-            HStack(spacing: 0) {
-                ForEach(items, id: \.tab) { item in
-                    Text(item.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
-                        .lineLimit(1)
-                        .scaleEffect(item.tab == selectedTab && dragging ? 1.08 : 1)
-                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
-                        .frame(width: segmentWidth, height: height)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onSelect(item.tab) }
-                }
-            }
+            .allowsHitTesting(false)
         }
         .frame(width: totalWidth, height: height)
         .background(Color.primary.opacity(0.06), in: Capsule())
