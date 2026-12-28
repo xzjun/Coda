@@ -163,6 +163,13 @@ private struct NowPlayingWidgetView: View {
         .widgetBackground { background }
     }
 
+    private func artworkImage(_ image: UIImage) -> Image {
+        if #available(iOS 18.0, *) {
+            return Image(uiImage: image).widgetAccentedRenderingMode(.fullColor)
+        }
+        return Image(uiImage: image)
+    }
+
     // MARK: - Backgrounds
 
     /// Small: sharp artwork full-bleed with a bottom gradient for the text.
@@ -173,8 +180,7 @@ private struct NowPlayingWidgetView: View {
         GeometryReader { geo in
             ZStack {
                 if let artwork {
-                    Image(uiImage: artwork)
-                        .fullColorArtwork()
+                    artworkImage(artwork)
                         .resizable()
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
@@ -318,8 +324,7 @@ private struct NowPlayingWidgetView: View {
     private func artworkCard(size: CGFloat) -> some View {
         Group {
             if let artwork {
-                Image(uiImage: artwork)
-                    .fullColorArtwork()
+                artworkImage(artwork)
                     .resizable()
                     .scaledToFill()
             } else {
@@ -438,27 +443,3 @@ private struct NowPlayingWidgetView: View {
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func widgetBackground<Background: View>(@ViewBuilder _ background: () -> Background) -> some View {
-        if #available(iOS 17.0, *) {
-            containerBackground(for: .widget) { background() }
-        } else {
-            self.background(background())
-        }
-    }
-}
-
-
-private extension Image {
-    /// Transparent/tinted widget rendering (iOS 18 accented, iOS 26 clear)
-    /// otherwise flattens artwork into a white silhouette block; album
-    /// covers should always stay full colour.
-    func fullColorArtwork() -> Image {
-        if #available(iOS 18.0, *) {
-            widgetAccentedRenderingMode(.fullColor)
-        } else {
-            self
-        }
-    }
-}
