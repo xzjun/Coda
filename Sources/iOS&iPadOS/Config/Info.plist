@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDisplayName</key>
+    <string>$(CODA_APP_NAME)</string>
+    <key>CFBundleName</key>
+    <string>$(CODA_APP_NAME)</string>
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <!-- The share sheet's 存储图像 for the listening report card. -->
