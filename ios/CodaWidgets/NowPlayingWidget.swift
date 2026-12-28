@@ -392,6 +392,7 @@ private struct NowPlayingWidgetView: View {
                 .frame(width: 1)
                 .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 0)
                 Text("即将播放")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.white.opacity(0.9))
@@ -399,7 +400,7 @@ private struct NowPlayingWidgetView: View {
                 upcomingList(snapshot)
                 Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .padding(contentPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
