@@ -1459,10 +1459,15 @@ private struct ScopeGlassCapsule: View {
         ZStack(alignment: .leading) {
             // The selection pill itself is the liquid glass: it refracts and
             // magnifies what is under it while it follows the finger.
-            Color.clear
-                .frame(width: segmentWidth - 6, height: height - 8)
-                .compatGlass(interactive: true, in: Capsule())
-                .scaleEffect(dragging ? 1.06 : 1)
+            Group {
+                if dragging {
+                    Color.clear
+                        .compatGlass(interactive: true, in: Capsule())
+                } else {
+                    Capsule().fill(Color.primary.opacity(0.16))
+                }
+            }
+                .frame(width: segmentWidth - 6, height: dragging ? height + 14 : height - 8)
                 .shadow(color: .black.opacity(dragging ? 0.22 : 0.08), radius: dragging ? 14 : 5, y: 3)
                 .offset(x: pillX + 3)
                 .animation(.spring(response: 0.32, dampingFraction: 0.82), value: dragging)
