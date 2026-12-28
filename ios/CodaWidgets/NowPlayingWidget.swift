@@ -239,7 +239,7 @@ private struct NowPlayingWidgetView: View {
 
     private func medium(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
         HStack(spacing: 16) {
-            artworkCard(size: 104)
+            artworkCard(size: 128)
             VStack(alignment: .leading, spacing: 3) {
                 Text(snapshot.title)
                     .font(.system(size: 19, weight: .bold))
