@@ -868,7 +868,7 @@ struct WideTopIntegratedBar: View {
                 iconButton("gearshape", label: "设置", id: "wideSettingsButton", action: onOpenSettings)
             }
         }
-        .padding(.horizontal, 3)
+        .padding(.horizontal, 10)
         .background(Color.primary.opacity(0.07), in: Capsule())
         .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
