@@ -341,38 +341,6 @@ struct CoverFlowOverlay: View {
             // them; the row below ignores its own while it turns.
             CoverFlowFlipHost(flip: flip).allowsHitTesting(false)
             if isWaiting { ProgressView().controlSize(.large) }
-            #if os(iOS)
-            if UIDevice.current.userInterfaceIdiom != .pad { titleBar }
-            #else
-            titleBar
-            #endif
-        }
-    }
-
-    /// The page's name, centered at the top, level with the main window's top floating controls.
-    /// Shown and hidden with the caption under the covers: hidden while the picture is
-    /// pushed or turned in, back in the same transaction that hands over to the live row.
-    private var titleBar: some View {
-        let rowHeight: CGFloat = FloatingGlassCircleButton.defaultDiameter
-        return Text(title(of: displayed))
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .frame(height: rowHeight)
-            .padding(.horizontal, titleHorizontalInset)
-            .padding(.top, topInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .opacity(hidesRow || isTurning ? 0 : 1)
-            .allowsHitTesting(false)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func title(of page: Page) -> String {
-        switch page {
-        case .playlists: return String(localized: "音乐库")
-        case .albums: return String(localized: "我的收藏")
-        case .songs: return songs(of: page)?.title ?? ""
         }
     }
 
