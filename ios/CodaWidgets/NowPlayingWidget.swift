@@ -486,7 +486,7 @@ private struct NowPlayingWidgetView: View {
     }
 
     /// One list row （最近播放 / 即将播放 share it): cover, title/artist,
-    /// play circle, whole row tappable via the caller's intent button.
+    /// whole row tappable via the caller's intent button.
     /// Compact rows run a little smaller to fit five in the
     /// extra-large column.
     private func rowLabel(_ item: NowPlayingActivityShared.WidgetSnapshot.RecentItem,
@@ -522,10 +522,6 @@ private struct NowPlayingWidgetView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: compact ? 22 : 26))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 3)
