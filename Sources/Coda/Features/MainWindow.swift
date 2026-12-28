@@ -551,7 +551,7 @@ struct MainWindow: View {
             .padding(.horizontal, 16)
             .frame(height: 46)
             .background(Color.primary.opacity(0.08), in: Capsule())
-            ScopeGlassCapsule(selectedTab: selectedTab) { openShortcut(.tab($0)) }
+            ScopeGlassCapsule(showsBackground: true, selectedTab: selectedTab) { openShortcut(.tab($0)) }
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: 860)
@@ -1479,6 +1479,7 @@ struct SidebarDestinationView: View {
 /// Apple Music style scope capsule: Liquid Glass surface with a sliding
 /// selection pill you can drag across segments.
 struct ScopeGlassCapsule: View {
+    var showsBackground = false
     let selectedTab: IOSTab
     let onSelect: (IOSTab) -> Void
     @State private var dragOffset: CGFloat?
@@ -1525,8 +1526,8 @@ struct ScopeGlassCapsule: View {
             }
         }
         .frame(width: totalWidth, height: height)
-        .background(Color.primary.opacity(0.07), in: Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+        .background(showsBackground ? Color.primary.opacity(0.07) : Color.clear, in: Capsule())
+        .overlay(Capsule().stroke(showsBackground ? Color.primary.opacity(0.12) : Color.clear, lineWidth: 0.5))
         .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 2)
