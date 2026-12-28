@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 import WidgetKit
-#if canImport(CodaCore)
+#if !CODA_WIDGET
 import CodaCore
 #endif
 
@@ -18,7 +18,7 @@ struct TogglePlaybackIntent: AudioPlaybackIntent {
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult {
-        #if canImport(CodaCore)
+        #if !CODA_WIDGET
         await PlaybackControl.togglePlayPause()
         #endif
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
@@ -32,7 +32,7 @@ struct NextTrackIntent: AudioPlaybackIntent {
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult {
-        #if canImport(CodaCore)
+        #if !CODA_WIDGET
         await PlaybackControl.next()
         #endif
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
@@ -46,7 +46,7 @@ struct PreviousTrackIntent: AudioPlaybackIntent {
     static var openAppWhenRun = false
 
     func perform() async throws -> some IntentResult {
-        #if canImport(CodaCore)
+        #if !CODA_WIDGET
         await PlaybackControl.previous()
         #endif
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
