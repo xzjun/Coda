@@ -331,15 +331,24 @@ struct SettingsDrawerView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
                 VStack(spacing: 0) {
-                    HStack {
-                        Text("设置")
-                            .font(.system(size: 20, weight: .bold))
-                        Spacer()
+                    VStack(spacing: 3) {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 56, height: 56)
+                            .background(LinearGradient(colors: [Color(red: 0.04, green: 0.52, blue: 1), Color(red: 0.35, green: 0.78, blue: 0.98)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16))
+                        Text("Coda+")
+                            .font(.system(size: 18, weight: .bold))
+                            .padding(.top, 7)
+                        Text("Designed by zhijun")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                        Link("github.com/xzjun", destination: URL(string: "https://github.com/xzjun")!)
+                            .font(.system(size: 12))
                     }
-                    .padding(.leading, 16)
-                    .padding(.trailing, 8)
-                    .padding(.top, 16)
-                    .padding(.bottom, -28)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 18)
+                    .padding(.bottom, -14)
                     NavigationStack(path: $path) {
                         SettingsView()
                             .appDestinations()
