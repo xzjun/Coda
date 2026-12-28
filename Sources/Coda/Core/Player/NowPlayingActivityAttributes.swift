@@ -36,7 +36,18 @@ enum NowPlayingActivityShared {
     }
 
     static var containerURL: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+        // Entitlements pin group.com.xzjun.coda; resigning tools may change
+        // the bundle id, which would make the derived group mismatch the
+        // entitlement and containerURL nil (widget idle, blue LA artwork).
+        // Try the entitled group first, then the derived one; app and
+        // extension try the same list so they land in the same container.
+        for id in ["group.com.xzjun.coda", appGroupIdentifier] {
+            if let url = FileManager.default
+                .containerURL(forSecurityApplicationGroupIdentifier: id) {
+                return url
+            }
+        }
+        return nil
     }
 
     /// Home-screen widget snapshot, written by the app on every

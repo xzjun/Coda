@@ -29,6 +29,7 @@ final class NowPlayingManager {
         var updatedAt: Date
     }
     private var liveActivityState: LiveActivityPush?
+    private var liveActivityTask: Task<Void, Never>?
     private var liveActivityArtworkFileName: String?
     /// Signature of the lyric lines last written into the widget snapshot,
     /// so interim/final lyric loads with identical lines don't each burn a
@@ -289,7 +290,11 @@ final class NowPlayingManager {
             let predicted = last.isPlaying
                 ? last.elapsed + now.timeIntervalSince(last.updatedAt)
                 : last.elapsed
-            if abs(elapsed - predicted) < 2 { return }
+            if abs(elapsed - predicted) < 2,
+               now.timeIntervalSince(last.updatedAt) < 20 { return }
+            // else fall through: periodic re-push heals a lost/throttled
+            // update that would otherwise leave the activity stale forever
+            // (lock screen showed previous track vs system Now Playing).
         }
         let state = NowPlayingActivityAttributes.ContentState(
             title: title, artist: artist, album: album, isPlaying: isPlaying,
@@ -298,7 +303,9 @@ final class NowPlayingManager {
         liveActivityState = LiveActivityPush(
             title: title, artist: artist, isPlaying: isPlaying, elapsed: elapsed,
             artworkFileName: liveActivityArtworkFileName, updatedAt: now)
-        Task {
+        let previous = liveActivityTask
+        liveActivityTask = Task {
+            await previous?.value
             let activities = Activity<NowPlayingActivityAttributes>.activities
             if let activity = activities.first {
                 for stale in activities.dropFirst() {
@@ -326,7 +333,9 @@ final class NowPlayingManager {
         }
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
         guard #available(iOS 16.2, *) else { return }
-        Task {
+        let previous = liveActivityTask
+        liveActivityTask = Task {
+            await previous?.value
             for activity in Activity<NowPlayingActivityAttributes>.activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
@@ -420,7 +429,7 @@ final class NowPlayingManager {
             elapsed: elapsed, duration: duration > 0 ? duration : nil,
             lyricLines: lyricLines, quality: quality)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: url, options: .atomic)
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         WidgetCenter.shared.reloadTimelines(ofKind: "NowPlayingWidget")
     }
 
@@ -436,7 +445,7 @@ final class NowPlayingManager {
         }
         guard let data = resized.jpegData(compressionQuality: 0.8) else { return }
         do {
-            try data.write(to: container.appendingPathComponent(name), options: .atomic)
+            try data.write(to: container.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             return
         }
