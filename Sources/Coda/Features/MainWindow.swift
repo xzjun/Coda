@@ -776,6 +776,7 @@ struct MainWindow: View {
                 .environment(\.sceneScrollPage, .init(section: scrollSection, path: []))
                 #endif
                 .playerContentInset()
+                .toolbarBackground(.hidden, for: .navigationBar)
                 .appDestinations()
         }
         .environment(\.mainColumnGeometry, mainColumnGeometry)
@@ -1494,19 +1495,6 @@ struct ScopeGlassCapsule: View {
         let pillX = min(max(baseX + (dragOffset ?? 0), 0), totalWidth - segmentWidth)
         let dragging = dragOffset != nil
         ZStack(alignment: .leading) {
-            HStack(spacing: 0) {
-                ForEach(items, id: \.tab) { item in
-                    Text(item.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
-                        .lineLimit(1)
-                        .scaleEffect(item.tab == selectedTab && dragging ? 1.08 : 1)
-                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
-                        .frame(width: segmentWidth, height: height)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onSelect(item.tab) }
-                }
-            }
             // The selection pill itself is the liquid glass: it refracts and
             // magnifies what is under it while it follows the finger.
             Group {
@@ -1522,6 +1510,19 @@ struct ScopeGlassCapsule: View {
                 .offset(x: pillX + 3)
                 .animation(.spring(response: 0.32, dampingFraction: 0.82), value: dragging)
             .allowsHitTesting(false)
+            HStack(spacing: 0) {
+                ForEach(items, id: \.tab) { item in
+                    Text(item.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(item.tab == selectedTab ? Theme.accent : Color.primary)
+                        .lineLimit(1)
+                        .scaleEffect(item.tab == selectedTab && dragging ? 1.08 : 1)
+                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
+                        .frame(width: segmentWidth, height: height)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelect(item.tab) }
+                }
+            }
         }
         .frame(width: totalWidth, height: height)
         .contentShape(Capsule())
