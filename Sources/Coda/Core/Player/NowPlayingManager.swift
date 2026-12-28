@@ -358,10 +358,10 @@ final class NowPlayingManager {
         guard let player else { return nil }
         if let raw = player.servedQuality, let quality = AudioQuality(rawValue: raw) {
             switch quality {
-            case .standard: return "128k"
-            case .higher: return "192k"
-            case .exhigh: return "320k"
-            case .lossless: return "FLAC"
+            case .standard: return "标准"
+            case .higher: return "较高"
+            case .exhigh: return "极高"
+            case .lossless: return "无损"
             case .hires: return "Hi-Res"
             case .jyeffect, .sky, .jymaster: return quality.displayName
             }
