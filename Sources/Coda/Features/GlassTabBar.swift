@@ -869,7 +869,8 @@ struct WideTopIntegratedBar: View {
             }
         }
         .padding(6)
-        .modifier(FloatingGlassSurface(shape: Capsule(), interactive: false))
+        .background(.ultraThinMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
         .blocksTouchPassThrough(in: Capsule())
     }
 
