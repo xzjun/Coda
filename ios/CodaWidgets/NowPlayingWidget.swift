@@ -189,7 +189,7 @@ private struct NowPlayingWidgetView: View {
                         .blur(radius: family == .systemMedium ? 40 : 0)
                         // Scale past the edges so the blur's transparent
                         // fringe never shows as a dark rim.
-                        .scaleEffect(family == .systemMedium ? 1.3 : 1.05)
+                        .scaleEffect(family == .systemMedium ? 1.3 : 1.15)
                         .clipped()
                     if family == .systemMedium {
                         LinearGradient(
