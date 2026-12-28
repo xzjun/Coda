@@ -345,7 +345,7 @@ struct SettingsDrawerView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("关闭")
                     }
-                    .padding(.leading, 20)
+                    .padding(.leading, 16)
                     .padding(.trailing, 8)
                     .padding(.top, 12)
                     NavigationStack(path: $path) {
