@@ -136,7 +136,7 @@ private struct NowPlayingWidgetView: View {
                 .lineLimit(1)
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
                 .padding(.top, 2)
-            controls(snapshot, buttonSize: 34)
+            controls(snapshot, buttonSize: 26)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
         }
@@ -169,7 +169,7 @@ private struct NowPlayingWidgetView: View {
                     .foregroundStyle(.white.opacity(0.62))
                     .padding(.top, 2)
                 }
-                controls(snapshot, buttonSize: 38)
+                controls(snapshot, buttonSize: 28)
                     .padding(.top, 8)
             }
             Spacer(minLength: 0)
