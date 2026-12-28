@@ -370,23 +370,13 @@ private struct NowPlayingWidgetView: View {
         }
     }
 
-    @ViewBuilder
     private func controlLabel(_ systemName: String, size: CGFloat) -> some View {
-        if #available(iOS 26.0, *) {
-            Image(systemName: systemName)
-                .font(.system(size: size * 0.55, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .glassEffect(.clear.interactive(), in: Circle())
-                .contentShape(Circle())
-        } else {
-            Image(systemName: systemName)
-                .font(.system(size: size * 0.55, weight: .semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-        }
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+            .frame(width: size, height: size)
+            .contentShape(Circle())
     }
 
     private func statusPill(_ snapshot: NowPlayingActivityShared.WidgetSnapshot) -> some View {
