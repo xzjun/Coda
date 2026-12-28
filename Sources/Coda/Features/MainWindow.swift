@@ -1674,19 +1674,10 @@ extension View {
 /// regular glass on a light bar renders as an opaque white disc.
 struct ClearGlassLens: ViewModifier {
     func body(content: Content) -> some View {
-        content
-            .overlay(
-                Capsule()
-                    .stroke(
-                        LinearGradient(
-                            colors: [.white.opacity(0.9), .cyan.opacity(0.35), .white.opacity(0.15), .blue.opacity(0.3)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 1.5)
-            )
-            .overlay(
-                Capsule()
-                    .stroke(Color.primary.opacity(0.18), lineWidth: 0.5)
-                    .padding(1)
-            )
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content.glassEffect(.clear.interactive(), in: Capsule())
+        } else {
+            content.background(.ultraThinMaterial, in: Capsule())
+        }
     }
 }
